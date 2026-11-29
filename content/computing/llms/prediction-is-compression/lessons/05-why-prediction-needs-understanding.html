@@ -91,9 +91,10 @@
 
   <div class="q" data-id="q1" data-type="mcq">
     <p>As the n-gram model looks back further, why does its loss on <em>new</em> text stop improving?</p>
-    <button>Longer contexts contain less information</button>
-    <button data-correct>Most long contexts in new text were seen rarely or never in training, so the counts behind them are useless</button>
-    <button>The model runs out of memory</button>
+    <button>Longer contexts carry less information about the next word</button>
+    <button data-correct>Most long contexts in new text never appeared in training</button>
+    <button>The count table grows too large to fit in the model’s memory</button>
+    <button>Words far back in the context cancel out the nearby ones</button>
     <div class="explain">A 6-character context like “ock st” might appear once in the training passage, or not at all. Counts from one example say almost nothing about the next case. The model has memorized its training text, and memorization doesn’t carry over to text it hasn’t seen.</div>
   </div>
 
@@ -152,11 +153,12 @@
 
   <div class="q" data-id="q3" data-type="mcq">
     <p>A different textbook sentence: “A ball dropped from 80 metres hits the ground after about __ seconds.” Which predictor gives the right number the most probability?</p>
-    <button>One that has memorized the most textbook sentences</button>
-    <button data-correct>One that has learned $t = \sqrt{2h/g}$ and can do the arithmetic</button>
-    <button>They do equally well, since every number is just a token</button>
+    <button>One that has memorized the most textbook sentences word for word</button>
+    <button data-correct>One that has learned the falling-body formula and can do the sums</button>
+    <button>Neither does better, since every number is just another token</button>
+    <button>One that copies whichever number most often follows “about”</button>
     <div class="explain">
-      <p>$t = \sqrt{\dfrac{2 \times 80}{9.8}} = \sqrt{16.3} \approx 4.04$, so about 4 seconds.</p>
+      <p>The falling-body formula is $t = \sqrt{2h/g}$: $t = \sqrt{\dfrac{2 \times 80}{9.8}} = \sqrt{16.3} \approx 4.04$, so about 4 seconds.</p>
       <p>A memorizer only helps if it has seen this exact setup. The formula works for every height, including ones that never appeared in training.</p>
     </div>
   </div>
@@ -192,9 +194,10 @@
 
   <div class="q" data-id="q5" data-type="mcq">
     <p>What did the probe show about Othello-GPT?</p>
-    <button>It had memorized every game in its training data</button>
-    <button data-correct>The board state could be read from its internal numbers, and changing them changed its predictions</button>
-    <button>It was secretly shown pictures of the board</button>
+    <button>It had memorized every game in its training data, move by move</button>
+    <button data-correct>The board could be read from its activations, and editing them changed its moves</button>
+    <button>It had been shown pictures of the board alongside the moves</button>
+    <button>Its predictions only matched games it had already seen in training</button>
     <div class="explain">It only ever saw move lists. The board was something it built for itself, because tracking the board is the most efficient way to know which moves are legal. The editing experiment matters: it shows the model <em>uses</em> that internal board, not just that the information happens to be there.</div>
   </div>
 
@@ -210,9 +213,10 @@
 
   <div class="q" data-id="q10" data-type="mcq">
     <p>Why does the rhyming experiment count against the pure “stochastic parrot” picture?</p>
-    <button>Because the model’s poems rhymed</button>
-    <button data-correct>Because the model picked the line’s final word before writing the words leading up to it</button>
-    <button>Because the model had never seen a poem in training</button>
+    <button>The model’s poems rhymed as well as poems written by people</button>
+    <button data-correct>The model chose the rhyming word before writing the line leading to it</button>
+    <button>The model rhymed even though it had never seen a poem in training</button>
+    <button>The model rhymed in languages it had barely seen in training</button>
     <div class="explain">Rhyming alone proves little: a pure pattern-copier can produce rhymes. The telling part was what happened inside the model. The rhyme word was chosen first, and the line was built to arrive at it. Choosing a target and working toward it is planning, which goes beyond picking each next word from what usually follows.</div>
   </div>
 
@@ -222,17 +226,19 @@
 
   <div class="q" data-id="q6" data-type="mcq">
     <p>A model’s loss on its training text keeps falling, but its loss on new text has started to rise. What’s happening?</p>
-    <button data-correct>Overfitting: it’s memorizing the training text instead of learning what generalizes</button>
-    <button>It’s grokking, and that’s the generalization kicking in</button>
-    <button>The new text has lower entropy</button>
+    <button data-correct>Overfitting: it’s memorizing the training text rather than generalizing</button>
+    <button>Grokking: this is the moment generalization starts to kick in</button>
+    <button>The new text simply has higher entropy than the training text</button>
+    <button>The learning rate is too small for it to make real progress</button>
     <div class="explain">That’s the n-gram picture at high order: seen-text bits down, new-text bits up. Grokking is the reverse event later on, when loss on new text finally drops.</div>
   </div>
 
   <div class="q" data-id="q7" data-type="mcq">
     <p>In the grokking experiments, what had changed inside the network when loss on new examples suddenly dropped?</p>
-    <button>It had seen the test examples</button>
-    <button>It had memorized more training examples</button>
-    <button data-correct>It had replaced its memorized lookup with an algorithm for the arithmetic</button>
+    <button>The test examples had leaked into its training set</button>
+    <button>It had memorized more of the training examples</button>
+    <button data-correct>It had swapped its lookup table for an actual algorithm</button>
+    <button>It had grown extra neurons to store the new examples</button>
     <div class="explain">Memorizing more can’t help on examples it never saw. The jump came when it computed the answer (with rotations built from sines and cosines) instead of looking it up.</div>
   </div>
 

@@ -177,9 +177,10 @@
 
   <div class="q" data-id="q6" data-type="mcq">
     <p>Two models compress the same 1 MB of English. Model X averages 2.1 bits per character, model Y 1.4. Which made the better predictions, and how do you know?</p>
-    <button>X, because it used more bits to capture more detail</button>
-    <button data-correct>Y: fewer bits means it gave the actual characters higher probability on average</button>
-    <button>You can’t tell from file size alone</button>
+    <button>X: more bits per character means it kept more of the detail</button>
+    <button data-correct>Y: fewer bits means it gave the real characters more probability</button>
+    <button>Neither: file size depends on the coder, not on the predictions</button>
+    <button>X: spending more bits means it hedged and made fewer mistakes</button>
     <div class="explain">With arithmetic coding, bits per character is the model’s average surprise, $-\log_2 p$ of what actually came next. Lower surprise means higher probability on the truth, which is exactly what better prediction means.</div>
   </div>
 

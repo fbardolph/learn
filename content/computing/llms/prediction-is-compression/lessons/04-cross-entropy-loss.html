@@ -53,9 +53,10 @@
 
   <div class="q" data-id="q1" data-type="mcq">
     <p>The model has given its probabilities and the real next token is revealed. Which numbers does the loss for this step use?</p>
-    <button>All the probabilities, weighted by how wrong each one was</button>
-    <button data-correct>Only the probability given to the token that actually came next</button>
-    <button>Only the probability of the model’s top guess</button>
+    <button>Every probability, each weighted by how far it was from the truth</button>
+    <button data-correct>Only the probability the model gave to the token that came next</button>
+    <button>Only the probability the model gave to its own top guess</button>
+    <button>The gap between the top guess and the token that came next</button>
     <div class="explain">The loss is $-\ln p$ of the actual token, nothing else. The other probabilities matter only indirectly: they all add up to 1, so any probability spent on wrong tokens is probability not spent on the right one.</div>
   </div>
 
@@ -214,18 +215,20 @@
 
   <div class="q" data-id="q8" data-type="mcq">
     <p>You add 5 to every one of a model’s logits. What happens to its probabilities?</p>
-    <button>They all go up</button>
-    <button>The biggest one goes up, the rest go down</button>
-    <button data-correct>Nothing: softmax depends only on the gaps between logits</button>
+    <button>They all go up, since every logit is now bigger</button>
+    <button>The biggest one grows and the smaller ones shrink</button>
+    <button data-correct>Nothing changes, since the gaps between logits stay the same</button>
+    <button>They flatten out, since the logits are now closer in ratio</button>
     <div class="explain">Each $e^{z}$ gets multiplied by the same $e^5$, and so does the total. The factor cancels when you divide: $\dfrac{e^{z_i + 5}}{\sum e^{z_j + 5}} = \dfrac{e^5 e^{z_i}}{e^5 \sum e^{z_j}} = \dfrac{e^{z_i}}{\sum e^{z_j}}$.</div>
   </div>
 
   <div class="q" data-id="q9" data-type="mcq">
     <p>Why can’t a language model’s loss on real text ever reach 0?</p>
-    <button>Because softmax never outputs exactly 1, and that’s the only reason</button>
-    <button data-correct>Text has real uncertainty (names, numbers, choices a writer could make either way), and cross-entropy can’t go below the text’s entropy</button>
-    <button>Because the loss is measured in nats</button>
-    <div class="explain">A loss of 0 means probability 1 on every actual token: total certainty about what comes next. Real text contains genuinely unpredictable things, so its entropy is above 0, and cross-entropy is never below entropy.</div>
+    <button>Softmax never outputs exactly 1, and that alone keeps it above 0</button>
+    <button data-correct>Real text has genuine uncertainty, and loss can’t go below its entropy</button>
+    <button>Measuring in nats rather than bits puts a floor under the loss</button>
+    <button>Training always stops early, before the loss has time to reach 0</button>
+    <div class="explain">A loss of 0 means probability 1 on every actual token: total certainty about what comes next. Real text contains genuinely unpredictable things (names, numbers, choices a writer could make either way), so its entropy is above 0, and cross-entropy is never below entropy.</div>
   </div>
 
   <div class="q" data-id="q10" data-type="num" data-answer="3.17" data-tol="0.02">
