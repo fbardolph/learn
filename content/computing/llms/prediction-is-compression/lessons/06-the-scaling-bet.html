@@ -88,10 +88,11 @@
 
   <div class="q" data-id="q3" data-type="mcq">
     <p>Why can’t you win the Hutter Prize by entering a frontier LLM, even though it predicts Wikipedia better than any entry?</p>
-    <button>LLMs can’t do lossless compression</button>
-    <button data-correct>Its weights count towards the score, and they’re far bigger than the 1 GB file itself</button>
-    <button>Wikipedia isn’t in its training data</button>
-    <div class="explain">Any predictor can drive an arithmetic coder losslessly (Lesson 3). The problem is the fixed cost. Hundreds of gigabytes of weights to save a few tens of megabytes is a bad trade at 1 GB. It only pays off at a scale of trillions of characters.</div>
+    <button>LLMs can only compress lossily, not exactly</button>
+    <button data-correct>Its weights count, and they dwarf the 1 GB file</button>
+    <button>It predicts well but can’t drive a coder</button>
+    <button>Its predictions on Wikipedia are too unsure</button>
+    <div class="explain">Its weights count towards the score, and they’re far bigger than the 1 GB file itself. Any predictor can drive an arithmetic coder losslessly (Lesson 3), and a sharper predictor makes a smaller coded file, so the coding isn’t the problem. The problem is the fixed cost. Hundreds of gigabytes of weights to save a few tens of megabytes is a bad trade at 1 GB. It only pays off at a scale of trillions of characters.</div>
   </div>
 
   <section>
@@ -111,10 +112,11 @@
 
   <div class="q" data-id="q4" data-type="mcq">
     <p>What did the “Language Modeling Is Compression” experiment show?</p>
-    <button>LLMs are the best practical compressors for images</button>
-    <button data-correct>A model trained mainly on text compressed images and audio better than PNG and FLAC, if you don’t count its weights</button>
-    <button>Compression and prediction are different problems</button>
-    <div class="explain">The striking part is transfer: patterns learned from text helped predict pixels and sound. The weights weren’t counted, so it isn’t a practical image compressor. It’s evidence that what the model learned is more general than “which word follows which”.</div>
+    <button>LLMs are now the best practical image compressors</button>
+    <button data-correct>A text model beat PNG and FLAC, weights not counted</button>
+    <button>A text model failed on images without image training</button>
+    <button>Predicting text and compressing it are separate skills</button>
+    <div class="explain">Chinchilla, trained mainly on text, compressed image patches and audio better than PNG and FLAC, as long as you don’t count its weights. The striking part is transfer: patterns learned from text helped predict pixels and sound. The weights weren’t counted, so it isn’t a practical image compressor. It’s evidence that what the model learned is more general than “which word follows which”.</div>
   </div>
 
   <section>
@@ -163,10 +165,11 @@
 
   <div class="q" data-id="q6" data-type="mcq">
     <p>What is the “data wall”?</p>
-    <button>The limit set by the text’s entropy</button>
-    <button data-correct>Compute keeps growing but the supply of good human-written text doesn’t, so you can’t keep scaling data</button>
-    <button>The point where a model’s weights outweigh the data it compresses</button>
-    <div class="explain">The entropy floor limits how low loss can go on any amount of text. The data wall is a supply problem: the scaling recipe needs more fresh text each round, and there’s only one internet.</div>
+    <button>Loss can’t fall below the text’s own entropy</button>
+    <button data-correct>Fresh human text runs out while compute grows</button>
+    <button>Weights grow bigger than the data they compress</button>
+    <button>Models forget old text as new text is added in</button>
+    <div class="explain">Compute keeps growing, but the supply of good human-written text doesn’t, so you can’t keep scaling the data. The entropy floor limits how low loss can go on any amount of text. The data wall is a supply problem: the scaling recipe needs more fresh text each round, and there’s only one internet.</div>
   </div>
 
   <section>
@@ -194,18 +197,20 @@
 
   <div class="q" data-id="q8" data-type="mcq">
     <p>In the Hutter Prize, what counts towards an entry’s size?</p>
-    <button>Only the compressed file</button>
-    <button data-correct>The compressed file plus the decompressor program</button>
-    <button>The compressor’s running time</button>
+    <button>The compressed file, and nothing else</button>
+    <button data-correct>The compressed file plus the decompressor</button>
+    <button>The compressed file times its running time</button>
+    <button>The original file minus the compressed one</button>
     <div class="explain">Counting the decompressor stops you hiding Wikipedia inside the program. It also makes the prize a two-part sum, model plus coded data, which is why small, clever predictors win at 1 GB.</div>
   </div>
 
   <div class="q" data-id="q9" data-type="mcq">
     <p>An extra 10× compute lowers a model’s average loss by only 0.01 bits per token. Why might that still matter?</p>
     <button>It doesn’t: the model has hit the entropy floor</button>
-    <button data-correct>The remaining loss sits on hard tokens, so a small average drop can mean many more facts and reasoning steps right</button>
-    <button>Smaller loss always means a smaller model</button>
-    <div class="explain">Easy tokens already cost almost nothing, so what’s left is mostly the hard ones (Lesson 5). A 0.01-bit average drop, concentrated on the few tokens that carry answers, can be a visible jump in ability. And a falling loss means it hasn’t reached the floor yet.</div>
+    <button data-correct>What loss is left sits on the hard, answer tokens</button>
+    <button>Lower loss means a smaller model that runs cheaper</button>
+    <button>It shows the model has memorized the test text</button>
+    <div class="explain">Easy tokens already cost almost nothing, so what’s left is mostly the hard ones (Lesson 5). A 0.01-bit average drop, concentrated on the few tokens that carry answers, can be a visible jump in ability. And a falling loss means it hasn’t reached the floor yet. (Loss is measured on held-out text the model never trained on, so a drop there isn’t memorization.)</div>
   </div>
 
   <div class="q" data-id="q10" data-type="self">
