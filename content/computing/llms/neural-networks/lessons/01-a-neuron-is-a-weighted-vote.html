@@ -12,7 +12,16 @@
   .row .kit-btn { min-height: 44px; }
   .row .kit-btn[aria-pressed="true"] { background: var(--accent); color: var(--paper); border-color: var(--accent); }
   .plane, .curve { width: 100%; max-width: 340px; height: auto; display: block; margin: 0 auto; }
-  .plane .on { fill: var(--accent); opacity: .16; }
+  .plane .on { fill: var(--accent); opacity: .28; }
+  .plane .edge { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
+  .plane .frame { fill: none; stroke: var(--line); stroke-width: 1; }
+  .plane .tick { fill: var(--muted); font: 12px var(--mono); }
+  .plane .axt { fill: var(--ink); font: 600 13px var(--sans); }
+  .eqn { margin: .25rem 0 0; font: .95rem var(--mono); font-variant-numeric: tabular-nums; text-align: center; }
+  .tbl-wrap { overflow-x: auto; }
+  table.corners td.r { font-weight: 650; }
+  table.corners td.ok { color: var(--good); }
+  table.corners td.bad { color: var(--bad); }
   .plane .ax { stroke: var(--line); stroke-width: 1; }
   .plane .yes { fill: var(--ink); }
   .plane .no { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
@@ -91,22 +100,25 @@
 
   <section>
     <h2>Tune one by hand</h2>
-    <p>Here’s a neuron with two inputs, $x_1$ and $x_2$, each 0 or 1. The four dots are the four possible inputs. A filled dot should get a yes, a hollow dot a no. The shaded region is where your neuron says yes ($z &gt; 0$). Its edge is always a straight line, because $w_1x_1 + w_2x_2 + b = 0$ is the equation of a line.</p>
+    <p>Here’s a neuron with two inputs, $x_1$ and $x_2$, each 0 or 1, so there are only four possible inputs: the four corners of the square below. Each logic rule (AND, OR, XOR) says which corners should get a <strong>yes</strong> (filled dot) and which a <strong>no</strong> (hollow dot).</p>
+    <p>The shaded area is everywhere your neuron says yes, meaning $z = w_1x_1 + w_2x_2 + b$ comes out above 0. Its edge, the dashed line, is where $z = 0$ exactly, and it is always a straight line. Your job: move the sliders until the neuron gets all four corners right. Each dot’s ring turns green when the neuron gets it right and red when it gets it wrong, and the table underneath shows the arithmetic.</p>
     <div class="widget">
       <div class="row" id="sets">
         <button type="button" class="kit-btn" data-set="and">AND</button>
         <button type="button" class="kit-btn" data-set="or">OR</button>
         <button type="button" class="kit-btn" data-set="xor">XOR</button>
       </div>
-      <svg class="plane" id="plane" viewBox="0 0 300 300" role="img" aria-label="Input plane with four points and the neuron's yes region"></svg>
+      <svg class="plane" id="plane" viewBox="0 0 320 310" role="img" aria-label="Input plane with four points and the neuron's yes region"></svg>
       <label><span>Weight $w_1$: <span class="readout" id="w1v"></span></span>
         <input type="range" id="w1" min="-3" max="3" step="0.1" value="0.5"></label>
       <label><span>Weight $w_2$: <span class="readout" id="w2v"></span></span>
         <input type="range" id="w2" min="-3" max="3" step="0.1" value="-0.5"></label>
       <label><span>Bias $b$: <span class="readout" id="bv"></span></span>
         <input type="range" id="b" min="-3" max="3" step="0.1" value="0.3"></label>
+      <p class="eqn" id="eqn"></p>
+      <div class="tbl-wrap"><table class="t corners" id="corners"></table></div>
       <div class="stats">
-        <div><b id="score"></b><span>dots right</span></div>
+        <div><b id="score"></b><span>corners right</span></div>
         <div><b id="solved"></b><span>solved</span></div>
       </div>
     </div>
@@ -249,28 +261,43 @@
   };
   let set = 'and';
   const solvedSets = new Set(), logged = new Set();
-  const LO = -0.4, HI = 1.4, P0 = 24, P1 = 276;
-  const px = (v) => P0 + (v - LO) / (HI - LO) * (P1 - P0);
-  const py = (v) => P1 - (v - LO) / (HI - LO) * (P1 - P0);
-  const N = 30, cell = (P1 - P0) / N;
+  const LO = -0.4, HI = 1.4, X0 = 52, X1 = 304, Y0 = 12, Y1 = 264;
+  const px = (v) => X0 + (v - LO) / (HI - LO) * (X1 - X0);
+  const py = (v) => Y1 - (v - LO) / (HI - LO) * (Y1 - Y0);
+  const N = 36, cw = (X1 - X0) / N, ch = (Y1 - Y0) / N;
+  const sgn = (v, first) => (first ? (v < 0 ? '−' : '') : (v < 0 ? ' − ' : ' + ')) + Math.abs(v).toFixed(1);
 
   function drawPlane() {
     const w1 = Number($('w1').value), w2 = Number($('w2').value), b = Number($('b').value);
     $('w1v').textContent = w1.toFixed(1); $('w2v').textContent = w2.toFixed(1); $('bv').textContent = b.toFixed(1);
-    let s = '';
+    let s = `<rect class="frame" x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}"/>`;
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const x1 = LO + (i + 0.5) / N * (HI - LO), x2 = LO + (j + 0.5) / N * (HI - LO);
-      if (w1 * x1 + w2 * x2 + b > 0) s += `<rect class="on" x="${(P0 + i * cell).toFixed(1)}" y="${(P1 - (j + 1) * cell).toFixed(1)}" width="${(cell + 0.3).toFixed(1)}" height="${(cell + 0.3).toFixed(1)}"/>`;
+      if (w1 * x1 + w2 * x2 + b > 0) s += `<rect class="on" x="${(X0 + i * cw).toFixed(1)}" y="${(Y1 - (j + 1) * ch).toFixed(1)}" width="${(cw + 0.3).toFixed(1)}" height="${(ch + 0.3).toFixed(1)}"/>`;
     }
-    s += `<line class="ax" x1="${px(0)}" y1="${P0}" x2="${px(0)}" y2="${P1}"/><line class="ax" x1="${P0}" y1="${py(0)}" x2="${P1}" y2="${py(0)}"/>`;
-    s += `<text x="${px(1)}" y="${py(0) + 30}" text-anchor="middle">x₁ = 1</text><text x="${px(0) - 6}" y="${py(1) + 4}" text-anchor="end">x₂ = 1</text>`;
+    // dashed edge where z = 0, clipped to the plot
+    const pts = [];
+    if (Math.abs(w2) > 1e-9) for (const x of [LO, HI]) { const y = -(w1 * x + b) / w2; if (y >= LO && y <= HI) pts.push([x, y]); }
+    if (Math.abs(w1) > 1e-9) for (const y of [LO, HI]) { const x = -(w2 * y + b) / w1; if (x >= LO && x <= HI) pts.push([x, y]); }
+    if (pts.length >= 2) s += `<line class="edge" x1="${px(pts[0][0])}" y1="${py(pts[0][1])}" x2="${px(pts[1][0])}" y2="${py(pts[1][1])}"/>`;
+    // axes: ticks at 0 and 1, titles outside the plot
+    for (const v of [0, 1]) {
+      s += `<text class="tick" x="${px(v)}" y="${Y1 + 18}" text-anchor="middle">${v}</text>`;
+      s += `<text class="tick" x="${X0 - 10}" y="${py(v) + 4}" text-anchor="end">${v}</text>`;
+    }
+    s += `<text class="axt" x="${(X0 + X1) / 2}" y="${Y1 + 40}" text-anchor="middle">x₁ →</text>`;
+    s += `<text class="axt" x="${X0 - 30}" y="${(Y0 + Y1) / 2}" text-anchor="middle" transform="rotate(-90 ${X0 - 30} ${(Y0 + Y1) / 2})">x₂ →</text>`;
+    let rows = '<tr><th>Input</th><th>z</th><th>Neuron</th><th>Should</th><th></th></tr>';
     let right = 0;
     for (const [x1, x2, y] of SETS[set]) {
-      const out = w1 * x1 + w2 * x2 + b > 0 ? 1 : 0, ok = out === y;
+      const z = w1 * x1 + w2 * x2 + b, out = z > 0 ? 1 : 0, ok = out === y;
       if (ok) right++;
+      rows += `<tr><td>(${x1}, ${x2})</td><td>${z.toFixed(1).replace('-', '−')}</td><td>${out ? 'yes' : 'no'}</td><td>${y ? 'yes' : 'no'}</td><td class="r ${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</td></tr>`;
       s += `<circle class="${ok ? 'ok' : 'bad'}" cx="${px(x1)}" cy="${py(x2)}" r="16"/><circle class="${y ? 'yes' : 'no'}" cx="${px(x1)}" cy="${py(x2)}" r="9"/>`;
     }
     $('plane').innerHTML = s;
+    $('corners').innerHTML = rows;
+    $('eqn').textContent = `z = ${sgn(w1, true)}·x₁${sgn(w2)}·x₂${sgn(b)}`;
     $('score').textContent = right + ' / 4';
     if (right === 4) solvedSets.add(set);
     $('solved').textContent = ['and', 'or', 'xor'].filter((k) => solvedSets.has(k)).map((k) => k.toUpperCase()).join(', ') || '–';

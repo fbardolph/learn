@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Loss and gradient descent</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .row .kit-btn { min-height: 44px; min-width: 88px; }
+  .curve { width: 100%; height: auto; display: block; }
+  .curve .ax { stroke: var(--line); stroke-width: 1; }
+  .curve .ln { fill: none; stroke: var(--muted); stroke-width: 2.5; }
+  .curve .trail { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .curve .past { fill: var(--accent); opacity: .35; }
+  .curve .ball { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
+  .curve text { fill: var(--muted); font: 11px var(--sans); }
+  .msg { font: .9rem var(--sans); min-height: 1.4em; margin: .4rem 0 0; }
+  .msg.good { color: var(--good); }
+  .msg.bad { color: var(--bad); }
+  table.t { border-collapse: collapse; width: 100%; font: .9rem var(--sans); font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { border-bottom: 1px solid var(--line); padding: .35rem .3rem; text-align: left; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Neural networks and gradient descent · Lesson 3</p>
+    <h1>Loss and gradient descent</h1>
+    <p class="lede">You’ll turn “how wrong is the network?” into one number, find which way to nudge a weight by trying it, and roll a ball downhill until the network learns.</p>
+  </header>
+
+  <section>
+    <h2>One number for how wrong</h2>
+    <p>Lessons 1 and 2 set the weights by hand. A real network has millions or billions of them, so something has to set them automatically. That something needs a target: a single number that says how badly the network is doing right now.</p>
+    <p>That number is the <strong>loss</strong>. Big loss, bad predictions; zero loss, perfect. Training means searching for the parameters that make the loss small. You’ve met one already: an LLM’s loss is the average of $-\ln p$ for the token that actually came next.</p>
+    <p>For today, a toy you can do in your head. A one-weight “network” predicts $\hat y = w x$. There’s one training example: input $x = 2$, correct answer $y = 6$. The loss is the squared error:</p>
+    <p>$$L(w) = (2w - 6)^2$$</p>
+    <p>At $w = 1$ the prediction is $2$, it misses by $4$, and the loss is $(2 - 6)^2 = 16$. Squaring makes every miss positive and punishes big misses more than small ones.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="4" data-tol="0.001">
+    <p>What is the loss at $w = 2$?</p>
+    <div class="explain">
+      <p>Prediction: $2 \times 2 = 4$.</p>
+      <p>Loss: $(4 - 6)^2 = (-2)^2 = 4$. Smaller than the 16 at $w = 1$, so $w = 2$ is better.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Which way is downhill? Nudge and see</h2>
+    <p>You can see the answer is $w = 3$. The network can’t; it only knows its current $w$ and its loss. But it can try a tiny change and watch what the loss does.</p>
+    <p>At $w = 1$, nudge to $w = 1.01$:</p>
+    <ul>
+      <li>$L(1) = (2 - 6)^2 = 16$</li>
+      <li>$L(1.01) = (2.02 - 6)^2 = (-3.98)^2 = 15.8404$</li>
+      <li>Change in loss: $15.8404 - 16 = -0.1596$, for a change in $w$ of $0.01$</li>
+    </ul>
+    <p>$$\text{slope} \approx \frac{-0.1596}{0.01} = -15.96$$</p>
+    <p>The <strong>slope</strong> is how much the loss changes per unit change in $w$. Negative means raising $w$ lowers the loss: downhill is to the right. Its size says how steep it is here.</p>
+    <details class="reveal"><summary>Where the exact slope comes from</summary>
+      <p>Write $u = 2w - 6$, so $L(w) = u^2$. Nudge $w$ by a small amount $h$: the prediction becomes $2w + 2h$, so</p>
+      <p>$$L(w + h) = (u + 2h)^2 = u^2 + 4hu + 4h^2$$</p>
+      <p>Subtract $L(w) = u^2$: the change is $4hu + 4h^2$. Divide by $h$:</p>
+      <p>$$\frac{L(w+h) - L(w)}{h} = 4u + 4h$$</p>
+      <p>As $h$ shrinks, $4h$ vanishes, leaving $4u = 4(2w - 6) = 8w - 24$. At $w = 1$: $8 - 24 = -16$. The nudge gave $-15.96$; the extra $0.04$ is the $4h$ with $h = 0.01$.</p>
+    </details>
+    <p>So for this loss the exact slope is $8w - 24$. The Calculus leaf calls this the <em>derivative</em>; here, “the slope you’d measure with a very tiny nudge” is all you need.</p>
+  </section>
+
+  <div class="q" data-id="q2" data-type="num" data-answer="8.04" data-tol="0.06">
+    <p>Estimate the slope at $w = 4$ by nudging to $w = 4.01$.</p>
+    <div class="explain">
+      <p>$L(4) = (8 - 6)^2 = 2^2 = 4$.</p>
+      <p>$L(4.01) = (8.02 - 6)^2 = 2.02^2 = 4.0804$.</p>
+      <p>Change: $4.0804 - 4 = 0.0804$. Divide by $0.01$: slope $\approx 8.04$. The exact slope is $8(4) - 24 = 8$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q3" data-type="mcq">
+    <p>At $w = 4$ the slope is $+8$. What should training do to $w$?</p>
+    <button data-correct>Lower it a bit, since loss rises as $w$ rises</button>
+    <button>Raise it a bit, following the positive slope</button>
+    <button>Raise it by 8, the size of the slope here</button>
+    <button>Keep it, since a positive slope marks the bottom</button>
+    <div class="explain">A positive slope means loss goes up as $w$ goes up, so step the other way: lower $w$. You overshot the answer $w = 3$, and the slope says so. The bottom is where the slope is $0$.</div>
+  </div>
+
+  <section>
+    <h2>When nudging tells you nothing</h2>
+    <p>Lesson 1 said a step function is useless for training because it’s flat: small nudges change nothing. ReLU has the same problem on its flat side. Every time, remember the last step: compute $z$, <em>then</em> apply ReLU.</p>
+  </section>
+
+  <div class="q" data-id="q4" data-type="num" data-answer="0" data-tol="0.001">
+    <p>A ReLU neuron has weight $w = 1$ and bias $-1$, and its input is $x = 0.3$. Nudge $w$ to $1.01$. By how much does the neuron’s output change?</p>
+    <div class="explain">
+      <p>Before: $z = 1(0.3) - 1 = -0.7$, and $\text{ReLU}(-0.7) = 0$.</p>
+      <p>After: $z = 1.01(0.3) - 1 = 0.303 - 1 = -0.697$, and $\text{ReLU}(-0.697) = 0$.</p>
+      <p>Change: $0 - 0 = 0$. The slope is $0$, so this input teaches $w$ nothing. A neuron whose $z$ is negative for <em>every</em> input never learns again; that’s called a dead neuron.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Walking downhill</h2>
+    <p>Now the rule. Measure the slope, then step against it:</p>
+    <p>$$w_{\text{new}} = w - \eta \times \text{slope}$$</p>
+    <p>$\eta$ (Greek “eta”) is the <strong>learning rate</strong>: how big a step to take per unit of slope. Repeat, and $w$ rolls downhill. That loop is <strong>gradient descent</strong>.</p>
+    <p>Worked, with $\eta = 0.05$, starting at $w = 1$ and using slope $= 8w - 24$:</p>
+    <table class="t">
+      <tr><th>step</th><th>$w$</th><th>slope $8w - 24$</th><th>$w - 0.05 \times \text{slope}$</th></tr>
+      <tr><td>1</td><td>$1$</td><td>$8 - 24 = -16$</td><td>$1 + 0.8 = 1.8$</td></tr>
+      <tr><td>2</td><td>$1.8$</td><td>$14.4 - 24 = -9.6$</td><td>$1.8 + 0.48 = 2.28$</td></tr>
+      <tr><td>3</td><td>$2.28$</td><td>$18.24 - 24 = -5.76$</td><td>?</td></tr>
+    </table>
+    <p>Minus a negative slope is a plus, so $w$ goes up. Notice the steps shrink on their own: near the bottom the slope flattens, so each step is smaller.</p>
+  </section>
+
+  <div class="q" data-id="q5" data-type="num" data-answer="2.568" data-tol="0.002">
+    <p>Fill in step 3: what is the new $w$?</p>
+    <div class="explain">
+      <p>$0.05 \times (-5.76) = -0.288$.</p>
+      <p>$w_{\text{new}} = 2.28 - (-0.288) = 2.28 + 0.288 = 2.568$.</p>
+      <p>Closing in on 3: the gap went $2 \to 1.2 \to 0.72 \to 0.432$, shrinking by the same factor (0.6) each step.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Try it: pick the learning rate</h2>
+    <p>The ball starts at $w = 0.5$. Press Step and watch it roll. Change the learning rate (it resets the ball) and find out what too small and too big look like. Can you get the loss under $0.01$ in very few steps?</p>
+    <div class="widget">
+      <svg class="curve" id="gd" viewBox="0 0 320 200" role="img" aria-label="Loss curve with a ball doing gradient descent"></svg>
+      <label><span>learning rate η: <span class="readout" id="lrr"></span></span>
+        <input type="range" id="lr" min="0.01" max="0.3" step="0.005" value="0.05" aria-label="learning rate"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="step">Step</button>
+        <button type="button" class="kit-btn" id="step5">5 steps</button>
+        <button type="button" class="kit-btn" id="reset">Reset</button>
+      </div>
+      <div class="stats">
+        <div><b id="sn"></b><span>steps</span></div>
+        <div><b id="sw"></b><span>w</span></div>
+        <div><b id="sl"></b><span>loss</span></div>
+        <div><b id="ss"></b><span>slope</span></div>
+      </div>
+      <p class="msg" id="msg"></p>
+    </div>
+  </section>
+
+  <div class="q" data-id="q6" data-type="mcq">
+    <p>With $\eta = 0.3$, what does the ball do?</p>
+    <button>Creeps toward the bottom, slower than at 0.05</button>
+    <button data-correct>Jumps past the bottom, further out each step</button>
+    <button>Jumps past the bottom once, then settles there</button>
+    <button>Stops moving, because the step is too big to take</button>
+    <div class="explain">
+      <p>Each step overshoots so far that it lands higher up the other wall, where the slope is steeper, so the next jump is bigger still. The loss grows without limit: the run <em>diverges</em>.</p>
+      <p>For this curve the gap to 3 gets multiplied by $1 - 8\eta$ each step. At $\eta = 0.3$ that’s $1 - 2.4 = -1.4$: flip sides and grow 40%.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="3" data-tol="0.001">
+    <p>Start at $w = 1$ with $\eta = 0.125$. Where is $w$ after one step?</p>
+    <div class="explain">
+      <p>Slope at $w = 1$: $8(1) - 24 = -16$.</p>
+      <p>$0.125 \times (-16) = -2$, so $w_{\text{new}} = 1 - (-2) = 3$.</p>
+      <p>Straight to the bottom in one step. That only works because this loss is a perfect bowl whose steepness you know. Real losses aren’t, so real training uses small learning rates and many steps.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Billions of weights at once</h2>
+    <p>A real network has a slope for every parameter: how much the loss changes if you nudge that one weight and hold the rest still. That list of slopes is the <strong>gradient</strong>. Picture the loss as a landscape with one direction per parameter; the gradient points straight uphill, and gradient descent steps every parameter against its own slope at the same time:</p>
+    <p>$$w_i \leftarrow w_i - \eta \times \text{slope}_i \quad \text{for every parameter } i$$</p>
+    <p>Training an LLM is exactly this loop. Show it some text, measure the loss ($-\ln p$ of each true next token), get the gradient, step every weight a tiny bit downhill. Repeat for trillions of tokens.</p>
+    <p>One snag. Nudging finds slopes one parameter at a time, and each nudge costs a full run of the network to remeasure the loss.</p>
+    <aside class="key"><p><strong>Learning is walking downhill on the loss.</strong> Measure how the loss changes with each parameter (the gradient), then move every parameter a small step against its slope. The learning rate sets the step: too small is slow, too big overshoots and diverges.</p></aside>
+  </section>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="7851" data-tol="1">
+    <p>Lesson 1’s digit-reader has 7,850 parameters. How many runs of the network does it take to estimate the whole gradient by nudging (counting the run at the current weights)?</p>
+    <div class="explain">
+      <p>One run at the current weights to get $L$, then one more run per parameter with just that one nudged: $1 + 7{,}850 = 7{,}851$.</p>
+      <p>For GPT-3 that’s 175 billion runs for a single step. Lesson 4’s trick, backpropagation, gets every slope at once for about the cost of three runs.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q9" data-type="mcq">
+    <p>What is the gradient?</p>
+    <button>The loss itself, averaged over all the training data</button>
+    <button data-correct>One slope per parameter: how loss moves as each changes</button>
+    <button>The step size that training multiplies each slope by</button>
+    <button>The size of the error on the last training example</button>
+    <div class="explain">The gradient lists, for every parameter, how fast the loss changes when you nudge it. The loss is the thing being minimized, and the step size is the learning rate.</div>
+  </div>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="1.8" data-tol="0.001">
+    <p>A different loss, $L(w) = (w - 5)^2$, has slope $2w - 10$. Start at $w = 1$ with $\eta = 0.1$. What is $w$ after one step?</p>
+    <div class="explain">
+      <p>Slope at $w = 1$: $2(1) - 10 = -8$.</p>
+      <p>$0.1 \times (-8) = -0.8$.</p>
+      <p>$w_{\text{new}} = 1 - (-0.8) = 1.8$. Moving right, toward the bottom at 5.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q11" data-type="mcq">
+    <p>A training run’s loss falls smoothly but very slowly. Which change is most likely to help?</p>
+    <button data-correct>Raise the learning rate a little</button>
+    <button>Lower the learning rate a little</button>
+    <button>Flip the sign of the update step</button>
+    <button>Measure the slope with a bigger nudge</button>
+    <div class="explain">Smooth but slow means steps are too timid: raise $\eta$ (carefully, since too big diverges). Lowering it makes things slower still. Flipping the sign walks uphill. A bigger nudge just gives a worse slope estimate.</div>
+  </div>
+
+  <div class="q" data-id="q12" data-type="self">
+    <p>In your own words: how does gradient descent train a network?</p>
+    <div class="explain">Measure how wrong the network is with one number, the loss. For each parameter, find the slope: how much the loss changes if that parameter is nudged. Move every parameter a small step (the learning rate times its slope) in the direction that lowers the loss. Repeat many times; the parameters roll downhill to values that make good predictions.</div>
+  </div>
+</main>
+
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const loss = (w) => (2 * w - 6) ** 2;
+  const slope = (w) => 8 * w - 24;
+  const START = 0.5;
+  const WMIN = -1, WMAX = 7, LMAX = 40;
+  const L = 30, R = 310, T = 10, B = 170;
+  const xs = (w) => L + (Math.max(WMIN, Math.min(WMAX, w)) - WMIN) / (WMAX - WMIN) * (R - L);
+  const ys = (v) => B - Math.min(v, LMAX) / LMAX * (B - T);
+
+  let lr = 0.05, w = START, n = 0, trail = [START];
+  const logged = new Set();
+
+  let curve = '';
+  for (let i = 0; i <= 160; i++) { const x = WMIN + i / 160 * (WMAX - WMIN); curve += (i ? 'L' : 'M') + xs(x).toFixed(1) + ' ' + ys(loss(x)).toFixed(1); }
+
+  const fmt = (v) => Math.abs(v) >= 1e5 ? v.toExponential(1) : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(v) < 0.1 ? 4 : 2);
+
+  function draw() {
+    const pts = trail.map((t) => [xs(t), ys(loss(t))]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+    $('gd').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/><line class="ax" x1="${xs(3)}" y1="${B}" x2="${xs(3)}" y2="${B + 4}"/>`
+      + `<path class="ln" d="${curve}"/><path class="trail" d="${d}"/>`
+      + pts.slice(0, -1).map((p) => `<circle class="past" cx="${p[0]}" cy="${p[1]}" r="3"/>`).join('')
+      + `<circle class="ball" cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="7"/>`
+      + `<text x="${L}" y="${B + 18}">w = −1</text><text x="${xs(3)}" y="${B + 18}" text-anchor="middle">3</text><text x="${R}" y="${B + 18}" text-anchor="end">7</text>`
+      + `<text x="${L + 4}" y="${T + 10}">loss</text>`;
+    $('lrr').textContent = lr.toFixed(3);
+    $('sn').textContent = n; $('sw').textContent = fmt(w); $('sl').textContent = fmt(loss(w)); $('ss').textContent = fmt(slope(w));
+    const m = $('msg');
+    if (loss(w) < 0.01) {
+      m.className = 'msg good'; m.textContent = `At the bottom in ${n} step${n === 1 ? '' : 's'}.`;
+      const key = lr.toFixed(3);
+      if (!logged.has(key)) { logged.add(key); Study.event({ type: 'gd-converged', lr, steps: n }); }
+    } else if (loss(w) > loss(START) * 1.5) {
+      m.className = 'msg bad'; m.textContent = 'Diverging: each step overshoots further up the other side.';
+    } else if (n >= 30) {
+      m.className = 'msg'; m.textContent = 'Still not there after 30 steps. Too timid, or bouncing?';
+    } else { m.className = 'msg'; m.textContent = ''; }
+  }
+
+  function step(k) {
+    for (let i = 0; i < k; i++) {
+      if (Math.abs(w) > 1e9) break;
+      w = w - lr * slope(w); n++; trail.push(w);
+    }
+    draw();
+  }
+  function reset() { w = START; n = 0; trail = [START]; draw(); }
+
+  $('lr').addEventListener('input', (e) => { lr = Number(e.target.value); reset(); });
+  $('step').addEventListener('click', () => step(1));
+  $('step5').addEventListener('click', () => step(5));
+  $('reset').addEventListener('click', reset);
+  draw();
+})();
+</script>
+</body></html>

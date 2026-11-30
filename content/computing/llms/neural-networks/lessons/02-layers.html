@@ -37,8 +37,21 @@
   </header>
 
   <section>
+    <h2>Warm-up</h2>
+    <p>Two things from Lesson 1 worth a second look. First, a ReLU neuron has two steps: compute $z$, then apply ReLU. A negative $z$ comes out as $0$.</p>
+  </section>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="0" data-tol="0.001">
+    <p>A ReLU neuron has weights $2$ and $1$ and bias $-2$. Input $(0.5, 0.6)$. Output?</p>
+    <div class="explain">
+      <p>$z = 2(0.5) + 1(0.6) - 2 = 1 + 0.6 - 2 = -0.4$.</p>
+      <p>Then the second step: $\text{ReLU}(-0.4) = 0$. Stopping at $z$ gives $-0.4$, which a ReLU can never output.</p>
+    </div>
+  </div>
+
+  <section>
     <h2>Neurons feeding neurons</h2>
-    <p>Lesson 1 ended stuck: one neuron draws one straight line, and XOR needs more. The fix is to let neurons read the outputs of other neurons.</p>
+    <p>Second: why one neuron can’t do XOR. The problem isn’t the 0-or-1 output, since 0 and 1 are all XOR needs. It’s the boundary. A neuron says yes on one side of the straight line $z = 0$ and no on the other, and XOR’s yes corners $(1,0)$ and $(0,1)$ sit on one diagonal with the no corners on the other. No single line cuts that. The fix is to let neurons read the outputs of other neurons.</p>
     <p>A <strong>layer</strong> is a group of neurons that all read the same inputs. Stack them: the first layer reads the data, the next reads the first layer’s outputs, and so on. The layers in between input and output are called <strong>hidden layers</strong>, because you never see their values directly. A stack like this is a <strong>multi-layer perceptron</strong>, or <strong>MLP</strong>.</p>
     <p>XOR with two hidden ReLU neurons and one output:</p>
     <ul>
