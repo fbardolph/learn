@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backpropagation</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .row .kit-btn { min-height: 44px; min-width: 88px; }
+  .chain { width: 100%; height: auto; display: block; }
+  .chain .box { fill: var(--paper); stroke: var(--line); stroke-width: 1.5; }
+  .chain .arr { stroke: var(--muted); stroke-width: 1.5; }
+  .chain .back { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .chain .nm { fill: var(--muted); font: 600 11px var(--sans); }
+  .chain .val { fill: var(--ink); font: 650 15px var(--sans); }
+  .chain .sl { fill: var(--accent); font: 600 12px var(--sans); }
+  .chain .lab { fill: var(--muted); font: 11px var(--sans); }
+  .chain .off { fill: var(--bad); }
+  .msg { font: .9rem var(--sans); min-height: 1.4em; margin: .4rem 0 0; }
+  .msg.good { color: var(--good); }
+  table.t { border-collapse: collapse; width: 100%; font: .9rem var(--sans); font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { border-bottom: 1px solid var(--line); padding: .35rem .3rem; text-align: left; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Neural networks and gradient descent · Lesson 4</p>
+    <h1>Backpropagation</h1>
+    <p class="lede">You’ll get every slope in a network in one sweep backwards from the loss, by multiplying small local slopes, and see why this makes training a billion-weight model possible.</p>
+  </header>
+
+  <section>
+    <h2>The snag from last time</h2>
+    <p>Gradient descent needs the slope of the loss for every parameter. Nudging gets them one at a time, at one full run of the network each: 175 billion runs per step for GPT-3. Nobody trains that way.</p>
+    <p>The fix rests on one fact about chains of calculations.</p>
+  </section>
+
+  <section>
+    <h2>Slopes multiply along a chain</h2>
+    <p>Think of gears. If turning gear A once turns gear B 3 times, and turning B once turns C 2 times, then turning A once turns C $3 \times 2 = 6$ times. Rates of change along a chain multiply.</p>
+    <p>Lesson 3’s toy is a chain. The weight $w$ sets the prediction, $\hat y = 2w$. The prediction sets the error, $e = \hat y - 6$. The error sets the loss, $L = e^2$. Take each link’s own slope:</p>
+    <ul>
+      <li>$\hat y = 2w$: nudge $w$ by 1 and $\hat y$ moves by $2$. Local slope $2$.</li>
+      <li>$e = \hat y - 6$: $e$ moves exactly as $\hat y$ does. Local slope $1$.</li>
+      <li>$L = e^2$: local slope $2e$ (worked below).</li>
+    </ul>
+    <details class="reveal"><summary>Why the slope of $e^2$ is $2e$</summary>
+      <p>Nudge $e$ by a small $h$:</p>
+      <p>$$(e + h)^2 - e^2 = e^2 + 2eh + h^2 - e^2 = 2eh + h^2$$</p>
+      <p>Divide by $h$: $2e + h$. As $h$ shrinks, that’s $2e$.</p>
+    </details>
+    <p>At $w = 1$: $\hat y = 2$, $e = 2 - 6 = -4$, so the last link’s slope is $2(-4) = -8$. Multiply the three:</p>
+    <p>$$2 \times 1 \times (-8) = -16$$</p>
+    <p>That’s exactly the $-16$ you got in Lesson 3 by nudging, with no nudging at all. Multiplying local slopes along a chain is the <strong>chain rule</strong>.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="-12" data-tol="0.001">
+    <p>Nudging $w$ by 1 moves $\hat y$ by $3$. Nudging $\hat y$ by 1 moves the loss by $-4$. What is the slope of the loss with respect to $w$?</p>
+    <div class="explain">
+      <p>Multiply along the chain: $3 \times (-4) = -12$.</p>
+      <p>So raising $w$ by a small amount lowers the loss about 12 times as much.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q2" data-type="num" data-answer="8" data-tol="0.001">
+    <p>Same toy as Lesson 3: $\hat y = 2w$, $e = \hat y - 6$, $L = e^2$. Use the chain rule to find the slope at $w = 4$.</p>
+    <div class="explain">
+      <p>Forward first: $\hat y = 2 \times 4 = 8$, and $e = 8 - 6 = 2$.</p>
+      <p>Local slopes: $2$, then $1$, then $2e = 2 \times 2 = 4$.</p>
+      <p>Multiply: $2 \times 1 \times 4 = 8$. Lesson 3’s nudge gave $8.04$; the exact answer is $8$.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>A two-weight network, forwards</h2>
+    <p>Now a real (tiny) network: one input, one hidden ReLU neuron, one output, and no biases to keep the numbers small.</p>
+    <ul>
+      <li>$z = w_1 x$, then $h = \text{ReLU}(z)$</li>
+      <li>$\hat y = w_2 h$</li>
+      <li>$L = (\hat y - y)^2$</li>
+    </ul>
+    <p>Take $x = 1$, correct answer $y = 4$, and weights $w_1 = 2$, $w_2 = 3$. Running the network from input to loss, saving every value on the way, is the <strong>forward pass</strong>.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="4" data-tol="0.001">
+    <p>Do the forward pass. What is the loss $L$?</p>
+    <div class="explain">
+      <p>$z = 2 \times 1 = 2$, so $h = \text{ReLU}(2) = 2$.</p>
+      <p>$\hat y = 3 \times 2 = 6$.</p>
+      <p>$L = (6 - 4)^2 = 2^2 = 4$.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>…then backwards</h2>
+    <p>Now start at the loss and walk back, multiplying in one local slope per link. People write the slope of $L$ with respect to $w_1$ as $\partial L / \partial w_1$; read it as “how much $L$ moves per unit nudge of $w_1$”.</p>
+    <table class="t">
+      <tr><th>link</th><th>local slope</th><th>slope of $L$</th></tr>
+      <tr><td>$L = (\hat y - y)^2$</td><td>$2(\hat y - y) = 2(6 - 4) = 4$</td><td>$\partial L/\partial \hat y = 4$</td></tr>
+      <tr><td>$\hat y = w_2 h$, for $w_2$</td><td>$h = 2$</td><td>$\partial L/\partial w_2 = 4 \times 2 = 8$</td></tr>
+      <tr><td>$\hat y = w_2 h$, for $h$</td><td>$w_2 = 3$</td><td>$\partial L/\partial h = 4 \times 3 = 12$</td></tr>
+      <tr><td>$h = \text{ReLU}(z)$</td><td>$1$ (since $z > 0$)</td><td>$\partial L/\partial z = 12 \times 1 = 12$</td></tr>
+      <tr><td>$z = w_1 x$, for $w_1$</td><td>$x = 1$</td><td>$\partial L/\partial w_1 = 12 \times 1 = 12$</td></tr>
+    </table>
+    <p>Two patterns cover almost everything. For a product like $\hat y = w_2 h$, the slope for the weight is the value it multiplies ($h$), and the slope passed back to $h$ is the weight ($w_2$). For ReLU, the slope is $1$ if $z$ was positive and $0$ if it wasn’t: an open or closed gate.</p>
+    <p>Check $w_1$ by nudging it to $2.01$: $h = 2.01$, $\hat y = 6.03$, $L = 2.03^2 = 4.1209$. The change is $0.1209$, divided by $0.01$ gives $12.09$. The backward walk said $12$. ✓</p>
+    <p>This backward sweep is the <strong>backward pass</strong>, and the whole method (forward pass, then chain rule from the loss back to every weight) is <strong>backpropagation</strong>, or backprop.</p>
+  </section>
+
+  <section>
+    <h2>Try it: forward, back, step</h2>
+    <p>Same network, $x = 1$, $y = 4$. Move the weights and watch the values go forward (top) and the slopes come back (blue, below). The table checks backprop against nudging. Then press Step to take gradient descent steps using the backprop slopes.</p>
+    <div class="widget">
+      <svg class="chain" id="chain" viewBox="0 0 320 150" role="img" aria-label="Forward values and backward slopes in a two-weight network"></svg>
+      <label><span>w₁: <span class="readout" id="r1"></span></span>
+        <input type="range" id="w1" min="-1" max="3" step="0.01" value="2" aria-label="weight w1"></label>
+      <label><span>w₂: <span class="readout" id="r2"></span></span>
+        <input type="range" id="w2" min="-1" max="4" step="0.01" value="3" aria-label="weight w2"></label>
+      <table class="t">
+        <tr><th></th><th>backprop</th><th>by nudging</th></tr>
+        <tr><td>slope for w₁</td><td id="b1"></td><td id="n1"></td></tr>
+        <tr><td>slope for w₂</td><td id="b2"></td><td id="n2"></td></tr>
+      </table>
+      <div class="row">
+        <button type="button" class="kit-btn" id="step">Step (η = 0.05)</button>
+        <button type="button" class="kit-btn" id="step5">5 steps</button>
+        <button type="button" class="kit-btn" id="reset">Reset</button>
+      </div>
+      <div class="stats">
+        <div><b id="sn"></b><span>steps</span></div>
+        <div><b id="sl"></b><span>loss</span></div>
+      </div>
+      <p class="msg" id="msg"></p>
+    </div>
+    <p>Try dragging $w_1$ below 0 and look at the slopes.</p>
+  </section>
+
+  <div class="q" data-id="q4" data-type="mcq">
+    <p>In the widget, set $w_1 = -0.5$. Which slopes are zero?</p>
+    <button data-correct>Both, because $h$ is 0 and its gate is closed</button>
+    <button>Only $w_1$’s, because $w_2$ still sees the error</button>
+    <button>Only $w_2$’s, because $w_1$ is the one before ReLU</button>
+    <button>Neither, because the loss of 16 is far from zero</button>
+    <div class="explain">
+      <p>$z = -0.5$, so $h = \text{ReLU}(-0.5) = 0$ and $\hat y = 0$. The loss is $(0 - 4)^2 = 16$, and $\partial L/\partial \hat y = 2(0 - 4) = -8$.</p>
+      <p>$w_2$’s slope is that times $h$: $-8 \times 0 = 0$. $w_1$’s goes through the ReLU gate, which is closed: $\times 0$. Big loss, zero slopes: the dead neuron from Lesson 3, seen from the backward side.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Your turn, new numbers</h2>
+    <p>Same network, now with $x = 2$, $y = 1$, $w_1 = 1$, $w_2 = -1$.</p>
+    <p>Forward: $z = 1 \times 2 = 2$, $h = \text{ReLU}(2) = 2$, $\hat y = -1 \times 2 = -2$, $L = (-2 - 1)^2 = (-3)^2 = 9$.</p>
+  </section>
+
+  <div class="q" data-id="q5" data-type="num" data-answer="-12" data-tol="0.001">
+    <p>What is $\partial L / \partial w_2$?</p>
+    <div class="explain">
+      <p>Start at the loss: $\partial L/\partial \hat y = 2(\hat y - y) = 2(-2 - 1) = 2(-3) = -6$.</p>
+      <p>The slope for $w_2$ is that times the value $w_2$ multiplies, $h = 2$: $-6 \times 2 = -12$.</p>
+      <p>Negative, so raising $w_2$ lowers the loss. Makes sense: $\hat y = -2$ is too low.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q6" data-type="num" data-answer="12" data-tol="0.001">
+    <p>Keep going back. What is $\partial L / \partial w_1$?</p>
+    <div class="explain">
+      <p>Pass back to $h$: times the weight $w_2 = -1$, so $\partial L/\partial h = -6 \times (-1) = 6$.</p>
+      <p>Through ReLU: $z = 2 > 0$, gate open, times $1$: $\partial L/\partial z = 6$.</p>
+      <p>To $w_1$: times the value it multiplies, $x = 2$: $\partial L/\partial w_1 = 6 \times 2 = 12$.</p>
+      <p>Positive, so lowering $w_1$ lowers the loss. That shrinks $h$, which makes $\hat y = -h$ less negative, closer to 1.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Why it’s cheap</h2>
+    <p>Notice $\partial L/\partial h$ was computed once and then reused for everything before $h$. In a big network, each layer receives one set of slopes from the layer above, uses them to get the slopes for its own weights, and passes one set down. No weight’s slope is computed from scratch.</p>
+    <p>The cost: the forward pass is one run of the network. The backward pass does about twice the arithmetic of the forward pass (one share for the weights’ slopes, one for the slopes passed down). So the whole gradient costs about <em>three runs</em>, whether the network has 10 parameters or 175 billion.</p>
+    <p>There is a price in memory. The backward pass needs values from the forward pass: $w_2$’s slope needed $h$. So training keeps every layer’s outputs (its <strong>activations</strong>) from the forward pass until the backward pass uses them. Just running a trained model can throw each layer’s outputs away as soon as the next layer has read them, which is a big part of why training needs far more memory than using the model.</p>
+    <p>Nobody writes the backward pass by hand any more. In PyTorch you write the forward pass, call <code>loss.backward()</code>, and the library applies the chain rule link by link for you. That’s called <strong>autograd</strong> (automatic differentiation).</p>
+  </section>
+
+  <div class="q" data-id="q7" data-type="mcq">
+    <p>Why does training a model take far more memory than running it?</p>
+    <button data-correct>The backward pass needs every layer’s saved outputs</button>
+    <button>The backward pass needs a second copy of each weight</button>
+    <button>Training has to keep the nudged version of each weight</button>
+    <button>Training has to store the slope of every training example</button>
+    <div class="explain">Each weight’s slope uses the value the weight multiplied on the way forward ($w_2$’s slope used $h$). So the activations from the forward pass must be kept until the backward pass reaches them. There’s no nudging in backprop, and the slopes are added up across a batch rather than stored per example.</div>
+  </div>
+
+  <section>
+    <h2>Long chains</h2>
+    <p>A deep network is a long chain, and the slope reaching the first layer is a product of a local slope from every layer above it. Products of many numbers drift fast. If each layer multiplies the slope by 0.5, then after 20 layers it’s $0.5^{20}$, about one millionth: the early layers barely learn. That’s a <strong>vanishing gradient</strong>. If each multiplies by 2, it’s a million times too big and steps fly off: an <strong>exploding gradient</strong>.</p>
+    <p>Much of modern network design is about keeping that product near 1. Transformers add each block’s output onto its input (a “residual connection”), which gives slopes a direct path back through the stack. Lesson 6 covers the training-time guardrails, such as gradient clipping.</p>
+  </section>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="1024" data-tol="30">
+    <p>Each of 10 layers multiplies the slope passing through it by 0.5. By what factor has the slope shrunk by the time it reaches the first layer?</p>
+    <div class="explain">
+      <p>$0.5^{10} = \dfrac{1}{2^{10}} = \dfrac{1}{1024}$.</p>
+      <p>So it’s about 1,000 times smaller. Twenty layers would make it about a million times smaller.</p>
+    </div>
+  </div>
+
+  <section>
+    <aside class="key"><p><strong>Backpropagation is the chain rule, run backwards from the loss.</strong> One forward pass saves every value; one backward pass multiplies local slopes link by link, reusing each layer’s result for the layer below. Every parameter’s slope comes out for the cost of about three runs.</p></aside>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q9" data-type="mcq">
+    <p>What is backpropagation?</p>
+    <button data-correct>Applying the chain rule from the loss back to every weight</button>
+    <button>Nudging each weight in turn and rerunning the network</button>
+    <button>Sending the right answer back to overwrite the outputs</button>
+    <button>Undoing the last update whenever the loss goes back up</button>
+    <div class="explain">Backprop computes the gradient: a forward pass to get every value, then a backward pass multiplying local slopes from the loss to each weight. Nudging gives the same slopes but costs a run per weight. Gradient descent then uses the slopes to update the weights.</div>
+  </div>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="-3" data-tol="0.001">
+    <p>A chain has three links with local slopes $2$, $-3$ and $0.5$. What is the slope of the end with respect to the start?</p>
+    <div class="explain">
+      <p>Multiply: $2 \times (-3) = -6$, then $-6 \times 0.5 = -3$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q11" data-type="num" data-answer="-6" data-tol="0.001">
+    <p>Back to $x = 1$, $y = 4$, with $w_1 = 1$ and $w_2 = 1$. What is $\partial L/\partial w_1$?</p>
+    <div class="explain">
+      <p>Forward: $z = 1$, $h = \text{ReLU}(1) = 1$, $\hat y = 1 \times 1 = 1$, $L = (1 - 4)^2 = 9$.</p>
+      <p>Back: $\partial L/\partial \hat y = 2(1 - 4) = -6$. Times $w_2 = 1$: $\partial L/\partial h = -6$. Gate open ($z > 0$): $-6$. Times $x = 1$: $\partial L/\partial w_1 = -6$.</p>
+      <p>Negative: raising $w_1$ raises $\hat y$ toward 4, which lowers the loss. If you got $+6$, check the sign of $\hat y - y$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q12" data-type="self">
+    <p>In your own words: why is backprop so much cheaper than finding slopes by nudging?</p>
+    <div class="explain">Nudging needs a full run of the network for every parameter, so the cost grows with the number of parameters. Backprop does one forward pass, saving the values, and one backward pass that multiplies local slopes from the loss down. Each layer reuses the slopes handed down from the layer above, so every parameter’s slope comes out in one sweep, for about three runs’ worth of work no matter how many parameters there are.</div>
+  </div>
+</main>
+
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const X = 1, Y = 4, ETA = 0.05, W1 = 2, W2 = 3;
+  let w1 = W1, w2 = W2, n = 0, logged = false;
+
+  function forward(a, b) {
+    const z = a * X, h = Math.max(0, z), yh = b * h, L = (yh - Y) ** 2;
+    return { b, z, h, yh, L };
+  }
+  function backward(f) {
+    const dy = 2 * (f.yh - Y);
+    const dw2 = dy * f.h;
+    const dh = dy * f.b;
+    const dz = f.z > 0 ? dh : 0;
+    return { dy, dw2, dh, dz, dw1: dz * X };
+  }
+  const fmt = (v) => { const r = Math.round(v * 100) / 100; return (Object.is(r, -0) ? 0 : r).toFixed(2); };
+
+  // Built by script after the kit has rendered math, so plain-text labels.
+  const NODES = [{ x: 10, nm: 'x' }, { x: 92, nm: 'h' }, { x: 174, nm: 'ŷ' }, { x: 256, nm: 'loss' }];
+  function drawChain(f, g) {
+    const W = 54, TOP = 34, H = 34;
+    const vals = [X, f.h, f.yh, f.L];
+    const slopes = [null, g.dh, g.dy, 1];
+    let s = '';
+    NODES.forEach((nd, i) => {
+      s += `<text class="nm" x="${nd.x + W / 2}" y="${TOP - 8}" text-anchor="middle">${nd.nm}</text>`;
+      s += `<rect class="box" x="${nd.x}" y="${TOP}" width="${W}" height="${H}" rx="8"/>`;
+      s += `<text class="val" x="${nd.x + W / 2}" y="${TOP + 22}" text-anchor="middle">${fmt(vals[i])}</text>`;
+      if (slopes[i] !== null) s += `<text class="sl" x="${nd.x + W / 2}" y="${TOP + H + 40}" text-anchor="middle">${fmt(slopes[i])}</text>`;
+      if (i < NODES.length - 1) {
+        const x1 = nd.x + W, x2 = NODES[i + 1].x;
+        s += `<line class="arr" x1="${x1 + 2}" y1="${TOP + H / 2}" x2="${x2 - 2}" y2="${TOP + H / 2}"/>`;
+        s += `<line class="back" x1="${x2 - 2}" y1="${TOP + H + 18}" x2="${x1 + 2}" y2="${TOP + H + 18}"/>`;
+      }
+    });
+    const gate = f.z > 0 ? 'ReLU open' : 'ReLU shut';
+    s += `<text class="lab${f.z > 0 ? '' : ' off'}" x="${(NODES[0].x + W + NODES[1].x) / 2}" y="${TOP - 8}" text-anchor="middle">×w₁</text>`;
+    s += `<text class="lab" x="${(NODES[1].x + W + NODES[2].x) / 2}" y="${TOP - 8}" text-anchor="middle">×w₂</text>`;
+    s += `<text class="lab${f.z > 0 ? '' : ' off'}" x="${NODES[0].x}" y="${TOP + H + 62}">${gate}</text>`;
+    s += `<text class="lab" x="${NODES[3].x + W}" y="${TOP + H + 62}" text-anchor="end">blue: slope of loss</text>`;
+    s += `<text class="lab" x="${NODES[3].x + W}" y="12" text-anchor="end">target y = 4</text>`;
+    $('chain').innerHTML = s;
+  }
+
+  function nudge(a, b, which) {
+    const e = 0.001, L0 = forward(a, b).L;
+    const L1 = which === 1 ? forward(a + e, b).L : forward(a, b + e).L;
+    return (L1 - L0) / e;
+  }
+
+  function draw() {
+    const f = forward(w1, w2), g = backward(f);
+    drawChain(f, g);
+    $('r1').textContent = fmt(w1); $('r2').textContent = fmt(w2);
+    $('w1').value = w1; $('w2').value = w2;
+    $('b1').textContent = fmt(g.dw1); $('b2').textContent = fmt(g.dw2);
+    $('n1').textContent = fmt(nudge(w1, w2, 1)); $('n2').textContent = fmt(nudge(w1, w2, 2));
+    $('sn').textContent = n; $('sl').textContent = f.L < 0.01 ? f.L.toFixed(4) : fmt(f.L);
+    const m = $('msg');
+    if (f.L < 0.01 && n > 0) {
+      m.className = 'msg good'; m.textContent = `Trained: loss under 0.01 after ${n} step${n === 1 ? '' : 's'}.`;
+      if (!logged) { logged = true; Study.event({ type: 'backprop-trained', steps: n, w1: +w1.toFixed(3), w2: +w2.toFixed(3) }); }
+    } else if (f.z <= 0 && n > 0) {
+      m.className = 'msg'; m.textContent = 'Stuck: the ReLU gate is shut, so every slope is 0 and steps do nothing.';
+    } else { m.className = 'msg'; m.textContent = ''; }
+  }
+
+  function step(k) {
+    for (let i = 0; i < k; i++) {
+      const g = backward(forward(w1, w2));
+      w1 -= ETA * g.dw1; w2 -= ETA * g.dw2; n++;
+      w1 = Math.max(-1, Math.min(3, w1)); w2 = Math.max(-1, Math.min(4, w2));
+    }
+    draw();
+  }
+
+  $('w1').addEventListener('input', (e) => { w1 = Number(e.target.value); n = 0; draw(); });
+  $('w2').addEventListener('input', (e) => { w2 = Number(e.target.value); n = 0; draw(); });
+  $('step').addEventListener('click', () => step(1));
+  $('step5').addEventListener('click', () => step(5));
+  $('reset').addEventListener('click', () => { w1 = W1; w2 = W2; n = 0; logged = false; draw(); });
+  draw();
+})();
+</script>
+</body></html>

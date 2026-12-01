@@ -79,7 +79,7 @@
 
   <section>
     <h2>Why the squashing function is essential</h2>
-    <p>Suppose you left out ReLU and just stacked weighted sums. Layer 1: $y = 2x + 1$. Layer 2: $\text{out} = 3y - 4$. Substitute:</p>
+    <p>Suppose you left out ReLU and just stacked weighted sums. Take two layers with made-up numbers (any would do). Layer 1 is a neuron with weight 2 and bias 1, so it outputs $y = 2x + 1$. Layer 2 takes $y$ as its input, with weight 3 and bias −4, so it outputs $\text{out} = 3y - 4$. Substitute layer 1 into layer 2:</p>
     <p>$$\text{out} = 3(2x + 1) - 4 = 6x + 3 - 4 = 6x - 1$$</p>
     <p>Two layers, and the result is one weighted sum plus a bias, which a single neuron could do. That always happens: a weighted sum of weighted sums is a weighted sum. Without a nonlinearity between them, a hundred layers collapse to one and you’re back to drawing a single straight line.</p>
     <p>ReLU breaks the collapse. It’s the bend between layers that lets the next layer do something new.</p>
@@ -100,6 +100,7 @@
   <section>
     <h2>Curves from bends</h2>
     <p>One input $x$, one output. A hidden ReLU neuron $\text{ReLU}(x - c)$ is flat until $x = c$, then rises with slope 1: a single bend at $c$. The output neuron adds several of these up, each times its own weight $a$. Adding bends gives a curve made of straight pieces.</p>
+    <p>These are still ordinary weights and biases, just renamed for what they do. $\text{ReLU}(x - c)$ is a hidden neuron with weight 1 and bias $-c$, so the <strong>bend position comes from the hidden neuron’s bias</strong>. The output weight $a$ is the output neuron’s weight on that hidden neuron. (The output neuron’s own bias would shift the whole curve up or down; it’s fixed at 0 here.)</p>
     <p>Your job: match the grey hill with three hidden neurons. Each one has a bend position $c$ and an output weight $a$ (which sets how much the slope changes at that bend).</p>
     <div class="widget">
       <svg class="curve" id="bends" viewBox="0 0 320 190" role="img" aria-label="Target hill and the network's curve"></svg>
@@ -127,7 +128,7 @@
 
   <section>
     <h2>Wide or deep?</h2>
-    <p>With enough hidden neurons in a single layer you can put a bend anywhere and match <em>any</em> reasonable curve as closely as you like. That’s a theorem (the universal approximation theorem, 1989). So why do real networks have many layers?</p>
+    <p>“One layer” here means one hidden layer <em>of ReLU neurons</em>, feeding an output neuron. That doesn’t collapse: each ReLU neuron adds a bend. (The collapse in the last section happens only when you stack layers with <em>no</em> activation between them.) With enough hidden ReLU neurons in a single layer you can put a bend anywhere and match <em>any</em> reasonable curve as closely as you like. That’s a theorem (the universal approximation theorem, 1989). So why do real networks have many layers?</p>
     <p>Because a wide layer pays per bend. Each extra neuron adds roughly one more bend. Stacking layers multiplies instead. Take a two-neuron layer that makes a tent on $[0, 1]$:</p>
     <p>$$T(x) = 2\,\text{ReLU}(x) - 4\,\text{ReLU}(x - 0.5)$$</p>
     <p>Check: $T(0) = 0$. $T(0.5) = 2(0.5) - 0 = 1$. $T(1) = 2(1) - 4(0.5) = 2 - 2 = 0$. Up and back down.</p>
@@ -145,10 +146,10 @@
         <div><b id="tk"></b><span>layers</span></div>
         <div><b id="tn"></b><span>neurons used</span></div>
         <div><b id="tp"></b><span>peaks</span></div>
-        <div><b id="tw"></b><span>one wide layer would need about</span></div>
+        <div><b id="tw"></b><span>one wide ReLU layer would need about</span></div>
       </div>
     </div>
-    <p>Depth doubles the peaks with every layer; width only adds. With 10 layers of 2 neurons you get 512 peaks, which would take about 1,000 neurons in one layer. Real data isn’t a neat zigzag, but it is full of patterns built from patterns. In an image network, early layers pick out edges, later ones combine edges into shapes, later still shapes into objects. Each layer builds on the features the previous one found, the way “how many” and “both” made XOR easy.</p>
+    <p>Depth doubles the peaks with every layer; width only adds. With 10 layers of 2 neurons you get 512 peaks. One wide ReLU layer would need a bend for every rise and fall, about 1,023 of them, so roughly 1,000 neurons. Real data isn’t a neat zigzag, but it is full of patterns built from patterns. In an image network, early layers pick out edges, later ones combine edges into shapes, later still shapes into objects. Each layer builds on the features the previous one found, the way “how many” and “both” made XOR easy.</p>
     <aside class="key"><p><strong>Layers let neurons build features out of features.</strong> The activation between layers is what stops them collapsing into one. Depth multiplies what a network can express; width only adds.</p></aside>
   </section>
 
@@ -163,7 +164,8 @@
   <section>
     <h2>Counting parameters in a stack</h2>
     <p>Between two layers, every neuron in the second reads every output of the first. So a layer that reads $m$ numbers and has $n$ neurons has $m \times n$ weights plus $n$ biases.</p>
-    <p>This is exactly what sits inside every transformer block (the attention topic will show you the rest of the block). In GPT-3 each block’s MLP takes the 12,288 numbers that represent a token, widens them to a hidden layer 4 times as big, $4 \times 12{,}288 = 49{,}152$ neurons, applies the activation, and narrows back to 12,288:</p>
+    <p>A quick preview of where these layers live in an LLM. A language model is a stack of identical repeating units called <strong>blocks</strong> (or transformer blocks). GPT-3 has 96 of them, and each token’s numbers pass through every block in turn, getting refined at each one. Every block has two parts: an <strong>attention</strong> step, where a token gathers information from the earlier tokens (that’s a later topic), and an <strong>MLP</strong> (“multi-layer perceptron”, an old name for exactly the kind of plain network in this lesson: a hidden layer with an activation, then an output layer).</p>
+    <p>In GPT-3 each block’s MLP takes the 12,288 numbers that represent a token, widens them to a hidden layer 4 times as big, $4 \times 12{,}288 = 49{,}152$ neurons, applies the activation, and narrows back to 12,288:</p>
     <p>$$12{,}288 \times 49{,}152 \approx 604 \text{ million weights in, and the same out}$$</p>
     <p>So about 1.2 billion parameters per block. With 96 blocks, that’s about 116 billion of GPT-3’s 175 billion: two-thirds of the model is these plain layers.</p>
   </section>
@@ -198,8 +200,8 @@
     <div class="explain">$h_1 = \text{ReLU}(x_1 + x_2)$ is the count. $h_2 = \text{ReLU}(x_1 + x_2 - 1)$ is 1 only when both are on. The output combines them: count minus twice “both”. Neither hidden neuron computes XOR (“exactly one”) by itself, because a single neuron can’t, as Lesson 1 showed. XOR only appears at the output.</div>
   </div>
 
-  <div class="q" data-id="q8" data-type="num" data-answer="116" data-tol="3">
-    <p>A model has 96 blocks, each with an MLP of about 1.2 billion parameters. Roughly how many billion parameters are in MLPs?</p>
+  <div class="q" data-id="q8" data-type="num" data-answer="116" data-tol="5">
+    <p>A model has 96 blocks, each with an MLP of about 1.2 billion parameters. Roughly how many parameters are in MLPs? Answer in billions (type 50 for 50 billion).</p>
     <div class="explain">$96 \times 1.2 = 115.2$, or about 116 billion using the unrounded 1.208 billion per block. That’s GPT-3: about two-thirds of its 175 billion parameters.</div>
   </div>
 

@@ -38,6 +38,33 @@
   </header>
 
   <section>
+    <h2>Warm-up</h2>
+    <p>Two slips from Lesson 2 to clear up first. Counting parameters: each layer reads only the layer just before it. In a 784 → 100 → 10 digit-reader, the output layer reads the 100 hidden outputs, not the 784 pixels. So it has $100 \times 10$ weights, not $784 \times 10$.</p>
+  </section>
+
+  <div class="q" data-id="q13" data-type="num" data-answer="1083" data-tol="0.5">
+    <p>A network has 50 inputs, a hidden layer of 20 neurons and an output layer of 3. How many parameters in total?</p>
+    <div class="explain">
+      <p>Hidden layer: it reads the 50 inputs, so $50 \times 20 = 1{,}000$ weights, plus 20 biases: $1{,}020$.</p>
+      <p>Output layer: it reads the 20 hidden outputs, so $20 \times 3 = 60$ weights, plus 3 biases: $63$.</p>
+      <p>Total: $1{,}020 + 63 = 1{,}083$. Treating all 23 neurons as reading the 50 inputs gives $50 \times 23 + 23 = 1{,}173$, which is too many.</p>
+    </div>
+  </div>
+
+  <section>
+    <p>Second, ReLU has no ceiling: $\text{ReLU}(2) = 2$, not 1. And keep every output weight, including the $2$ in $h_1 - 2h_2$. Run the XOR network on inputs it was never meant for:</p>
+  </section>
+
+  <div class="q" data-id="q14" data-type="num" data-answer="-1" data-tol="0.001">
+    <p>$h_1 = \text{ReLU}(x_1 + x_2)$, $h_2 = \text{ReLU}(x_1 + x_2 - 1)$, $\text{out} = h_1 - 2h_2$. What is the output for $x_1 = 2$, $x_2 = 1$?</p>
+    <div class="explain">
+      <p>$h_1 = \text{ReLU}(2 + 1) = \text{ReLU}(3) = 3$.</p>
+      <p>$h_2 = \text{ReLU}(2 + 1 - 1) = \text{ReLU}(2) = 2$.</p>
+      <p>$\text{out} = 3 - 2 \times 2 = 3 - 4 = -1$. At $(1, 1)$ the same steps give $2 - 2 \times 1 = 0$.</p>
+    </div>
+  </div>
+
+  <section>
     <h2>One number for how wrong</h2>
     <p>Lessons 1 and 2 set the weights by hand. A real network has millions or billions of them, so something has to set them automatically. That something needs a target: a single number that says how badly the network is doing right now.</p>
     <p>That number is the <strong>loss</strong>. Big loss, bad predictions; zero loss, perfect. Training means searching for the parameters that make the loss small. You’ve met one already: an LLM’s loss is the average of $-\ln p$ for the token that actually came next.</p>
