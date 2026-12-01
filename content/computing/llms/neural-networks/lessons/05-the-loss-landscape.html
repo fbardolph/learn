@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The loss landscape</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .row .kit-btn { min-height: 44px; min-width: 88px; }
+  .plot { width: 100%; height: auto; display: block; }
+  .plot .ax { stroke: var(--line); stroke-width: 1; }
+  .plot .ln { fill: none; stroke: var(--muted); stroke-width: 2.5; }
+  .plot .lim { stroke: var(--bad); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .plot .trail { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .plot .tr { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .plot .past { fill: var(--accent); opacity: .35; }
+  .plot .ball { fill: var(--accent); stroke: var(--paper); stroke-width: 2; }
+  .plot .flat { fill: var(--good); }
+  .plot text { fill: var(--muted); font: 11px var(--sans); }
+  .plot .limt { fill: var(--bad); }
+  .msg { font: .9rem var(--sans); min-height: 1.4em; margin: .4rem 0 0; }
+  .msg.good { color: var(--good); }
+  .msg.bad { color: var(--bad); }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Neural networks and gradient descent · Lesson 5</p>
+    <h1>The loss landscape</h1>
+    <p class="lede">You’ll see the places where gradient descent can stall, why giant networks rarely get trapped, and how the steepness of the ground sets a speed limit on learning.</p>
+  </header>
+
+  <section>
+    <h2>From a curve to a landscape</h2>
+    <p>In Lesson 3 the loss depended on one weight, so you could draw it as a curve and roll a ball down it. With two weights, picture the loss as the height of the ground above a map whose two directions are $w_1$ and $w_2$. Every pair of weights is a spot on the map; gradient descent is a ball rolling downhill across it.</p>
+    <p>A real network has billions of weights, so its map has billions of directions. Nobody can picture that, but the words carry over. The whole surface is the <strong>loss landscape</strong>, and its shape decides how training goes.</p>
+    <p>Gradient descent stops wherever every slope is zero. On a bowl that’s the bottom. On a bumpier landscape there are other places where it can stop.</p>
+  </section>
+
+  <section>
+    <h2>Try it: two valleys</h2>
+    <p>This landscape has a deep valley on the left and a shallower one on the right. The learning rate is fixed at $0.1$. Pick a starting point, press Step, and see where the ball ends up. Try a few starts on each side, and one right on top of the hump.</p>
+    <div class="widget">
+      <svg class="plot" id="land" viewBox="0 0 320 190" role="img" aria-label="A loss curve with two valleys and a ball doing gradient descent"></svg>
+      <label><span>start at w = <span class="readout" id="startr"></span></span>
+        <input type="range" id="start" min="-2.1" max="2.1" step="0.05" value="1.8" aria-label="starting weight"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="lstep">Step</button>
+        <button type="button" class="kit-btn" id="lstep10">10 steps</button>
+        <button type="button" class="kit-btn" id="lreset">Reset</button>
+      </div>
+      <div class="stats">
+        <div><b id="ln"></b><span>steps</span></div>
+        <div><b id="lw"></b><span>w</span></div>
+        <div><b id="ll"></b><span>loss</span></div>
+        <div><b id="ls"></b><span>slope</span></div>
+      </div>
+      <p class="msg" id="lmsg"></p>
+    </div>
+  </section>
+
+  <div class="q" data-id="q1" data-type="mcq">
+    <p>Start the ball at $w = 2$. Where does it end up?</p>
+    <button data-correct>In the right-hand valley, though the left one is lower</button>
+    <button>In the left-hand valley, because that one is lower</button>
+    <button>On top of the hump, where the slope is also zero</button>
+    <button>Nowhere: it rolls back and forth between the valleys</button>
+    <div class="explain">
+      <p>Gradient descent only feels the slope where it stands. From $w = 2$ downhill is to the left, into the right-hand valley. At its bottom ($w \approx 1.33$) the slope is $0$, so the steps stop. The deeper valley at $w \approx -1.48$ is never seen.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Four kinds of flat ground</h2>
+    <p>The ball can stop, or nearly stop, at four kinds of place:</p>
+    <ul>
+      <li>A <strong>global minimum</strong>: the lowest loss anywhere. The left valley.</li>
+      <li>A <strong>local minimum</strong>: the bottom of a dip that isn’t the lowest. Every small step goes up, so gradient descent stays put. The right valley.</li>
+      <li>A <strong>saddle point</strong>: flat right there, but it goes up in some directions and down in others, like the middle of a horse’s saddle or a mountain pass. A tiny push in a downhill direction and the ball rolls on, but near the saddle the slopes are tiny, so it can dawdle there.</li>
+      <li>A <strong>plateau</strong>: a wide, nearly flat stretch. The slopes are small, so the steps are small, and the loss barely moves for a long time before dropping again.</li>
+    </ul>
+    <p>The hump in the widget is a one-direction version of a saddle: zero slope, but it’s a peak, and any nudge rolls off it.</p>
+  </section>
+
+  <div class="q" data-id="q2" data-type="mcq">
+    <p>A two-weight loss is $L = w_1^2 - w_2^2$. At $w_1 = 0$, $w_2 = 0$ both slopes are zero. What kind of point is it?</p>
+    <button data-correct>A saddle point: up along $w_1$, down along $w_2$</button>
+    <button>A local minimum: the slope is zero along both</button>
+    <button>A global minimum: no loss is lower than $L = 0$</button>
+    <button>A plateau: the loss is flat in every direction</button>
+    <div class="explain">
+      <p>Move along $w_1$ only, say to $(0.1, 0)$: $L = 0.01$, up. Move along $w_2$ only, to $(0, 0.1)$: $L = -0.01$, down. Up one way and down another is a saddle. Zero slope alone doesn’t make a minimum; the ground has to curve up in <em>every</em> direction.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Why giant networks rarely get stuck</h2>
+    <p>For years people worried that training would get trapped in bad local minima. In practice it seldom does, and the number of directions is a big part of why.</p>
+    <p>To be a local minimum, a point has to curve <em>up</em> in every direction. With two weights that’s easy to arrange. With a billion, it’s a lot to ask: a single direction that curves down makes it a saddle, and the ball eventually rolls out. A rough way to feel this is to pretend each direction is a coin flip.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="1024" data-tol="30">
+    <p>Pretend that at a flat point each direction curves up or down at random, 50/50. With 10 directions, the chance that all 10 curve up is 1 in how many?</p>
+    <div class="explain">
+      <p>Each direction is a $\tfrac12$ chance, and all 10 must happen: $\left(\tfrac12\right)^{10} = \dfrac{1}{2^{10}} = \dfrac{1}{1024}$.</p>
+      <p>With a million directions it would be $\tfrac{1}{2^{1{,}000{,}000}}$: never. Real directions aren’t coin flips (near the bottom most of them do curve up), but the picture is right: at high loss almost every flat point is a saddle, and the dips that do trap the ball tend to sit at loss close to the best. Training the same network from different random starts usually reaches about the same loss.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Sharpness: how fast the slope changes</h2>
+    <p>Landscapes differ in more than where their dips are. Some valleys are wide and gentle; others are narrow and steep-walled. That turns out to decide how big a learning rate you can use.</p>
+    <p>Go back to Lesson 3’s bowl, $L = (2w - 6)^2$, with slope $8w - 24$. Step $w$ from 3 to 4 and the slope goes from $0$ to $8$; from 4 to 5 it goes from $8$ to $16$. The slope changes by $8$ for every unit of $w$. That rate, how fast the slope itself changes, is the <strong>sharpness</strong>. A sharp valley has walls that steepen quickly; a flat one has walls that steepen slowly. (The Calculus leaf calls it the second derivative.)</p>
+    <p>Now watch one gradient descent step, in terms of the gap between $w$ and the bottom at 3. The slope is $8 \times \text{gap}$, so the step is $\eta \times 8 \times \text{gap}$, and</p>
+    <p>$$\text{new gap} = \text{gap} - 8\eta \times \text{gap} = (1 - 8\eta) \times \text{gap}$$</p>
+    <p>For any bowl with sharpness $s$, each step multiplies the gap by $1 - \eta s$. With $\eta = 0.05$: $1 - 0.4 = 0.6$, the shrink factor you saw in Lesson 3. With $\eta = 0.3$: $1 - 2.4 = -1.4$. The minus sign means the ball jumps to the other side; the $1.4$ means it lands 40% further out. That’s the $\eta = 0.3$ run from Lesson 3: not slow but explosive, each jump wider than the last.</p>
+    <p>The gap shrinks only if the factor is between $-1$ and $1$. Since $\eta$ and $s$ are positive, the factor is always below 1, so the only danger is dropping below $-1$:</p>
+    <p>$$1 - \eta s > -1 \quad\Longleftrightarrow\quad \eta s < 2 \quad\Longleftrightarrow\quad \eta < \frac{2}{s}$$</p>
+    <aside class="key"><p><strong>The speed limit is $\eta &lt; 2/s$.</strong> The sharper the ground, the smaller the steps it can take. Go over the limit and the ball zigzags out of the valley.</p></aside>
+  </section>
+
+  <section>
+    <h2>Try it: the speed limit</h2>
+    <p>The ball starts 1 unit from the bottom of a bowl. Set the sharpness and the learning rate, then step. Sharpness 8 is Lesson 3’s bowl. Find the four behaviours: creep in, zigzag in, bounce forever, blow up.</p>
+    <div class="widget">
+      <svg class="plot" id="bowl" viewBox="0 0 320 190" role="img" aria-label="A bowl-shaped loss with a ball doing gradient descent"></svg>
+      <label><span>sharpness s: <span class="readout" id="sr"></span></span>
+        <input type="range" id="s" min="1" max="20" step="0.5" value="8" aria-label="sharpness"></label>
+      <label><span>learning rate η: <span class="readout" id="er"></span></span>
+        <input type="range" id="eta" min="0.01" max="0.4" step="0.005" value="0.05" aria-label="learning rate"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="bstep">Step</button>
+        <button type="button" class="kit-btn" id="bstep5">5 steps</button>
+        <button type="button" class="kit-btn" id="breset">Reset</button>
+      </div>
+      <div class="stats">
+        <div><b id="bk"></b><span>factor 1 − ηs</span></div>
+        <div><b id="blim"></b><span>limit 2/s</span></div>
+        <div><b id="bgap"></b><span>gap</span></div>
+        <div><b id="bn"></b><span>steps</span></div>
+      </div>
+      <p class="msg" id="bmsg"></p>
+    </div>
+  </section>
+
+  <div class="q" data-id="q4" data-type="num" data-answer="0.25" data-tol="0.001">
+    <p>Lesson 3’s bowl has sharpness 8. What is the largest learning rate that doesn’t blow up?</p>
+    <div class="explain">
+      <p>The limit is $\eta &lt; 2/s = 2/8 = 0.25$.</p>
+      <p>At exactly $0.25$ the factor is $1 - 0.25 \times 8 = 1 - 2 = -1$: the ball bounces between the same two spots forever. Anything above it, like $0.3$, blows up.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q5" data-type="mcq">
+    <p>Same bowl, sharpness 8, with $\eta = 0.2$. What does the ball do?</p>
+    <button data-correct>Zigzags across the bottom, closing in each time</button>
+    <button>Creeps toward the bottom from one side only</button>
+    <button>Zigzags across the bottom, further out each time</button>
+    <button>Lands exactly on the bottom in a single step</button>
+    <div class="explain">
+      <p>Factor: $1 - 0.2 \times 8 = 1 - 1.6 = -0.6$. The minus sign flips it to the other side each step; the $0.6$ shrinks the gap each time. Gap $1$, then $-0.6$, then $0.36$, then $-0.216$, and so on.</p>
+      <p>One side only needs a factor between $0$ and $1$ ($\eta$ below $0.125$). One step needs exactly $0$ ($\eta = 0.125$, Lesson 3’s q7).</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Many directions, one learning rate</h2>
+    <p>In a real landscape each direction has its own sharpness. A common shape is a long valley: steep walls across it, a gentle slope along it. But gradient descent uses one learning rate for every parameter, so the speed limit comes from the <em>sharpest</em> direction. Go over it there and that direction blows up, however gentle the others are.</p>
+    <p>So the learning rate is set by the steepest wall, and the gentle directions, the ones that lead somewhere, crawl. The ball zigzags across the valley while edging slowly along it. You’ll hear the sharpest curvature called the “top eigenvalue of the Hessian”; in this lesson, sharpness means exactly that.</p>
+  </section>
+
+  <div class="q" data-id="q6" data-type="mcq">
+    <p>A valley has sharpness 100 across it and 1 along it. One learning rate serves both. What happens?</p>
+    <button data-correct>$\eta$ must stay under $0.02$, so travel along it crawls</button>
+    <button>$\eta$ can go up to $2$, so travel across it speeds up</button>
+    <button>$\eta$ is limited by the average sharpness of about 50</button>
+    <button>$\eta$ must stay above $0.02$ to climb out of the valley</button>
+    <div class="explain">
+      <p>The sharp direction sets the limit: $\eta &lt; 2/100 = 0.02$. Along the valley, each step closes only $\eta s = 0.02 \times 1 = 0.02$ of the gap, a factor of $0.98$ per step. It takes hundreds of steps to get anywhere.</p>
+      <p>With $\eta = 2$, the factor across would be $1 - 200 = -199$: instant blow-up. Optimizers like Adam (Lesson 6) attack this by scaling each direction’s step separately.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Sharpness moves</h2>
+    <p>A bowl has the same sharpness everywhere. A real landscape doesn’t: as the weights change, the ground under the ball gets sharper or flatter. A learning rate that was safe can stop being safe a few thousand steps later.</p>
+  </section>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="0.08" data-tol="0.001">
+    <p>Training runs smoothly at $\eta = 0.1$. Then the weights move into a region with sharpness 25. What is the largest stable learning rate there?</p>
+    <div class="explain">
+      <p>$2/s = 2/25 = 0.08$.</p>
+      <p>So $\eta = 0.1$ is now over the limit: the factor in the sharpest direction is $1 - 0.1 \times 25 = 1 - 2.5 = -1.5$. Unless something changes, that direction starts zigzagging outward.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Try it: a learning rate that steers</h2>
+    <p>Here is the smallest network with two weights in a row: input 1, then $\hat y = w_2 \times (w_1 \times 1)$, target 1, and loss $\tfrac12(\hat y - 1)^2$ (the $\tfrac12$ just tidies the slopes).</p>
+    <p>Any pair with $w_1 w_2 = 1$ is perfect: $(1, 1)$, $(2, 0.5)$, $(4, 0.25)$… That’s a whole curve of zero-loss points (green on the map), not one bottom. But they aren’t equally sharp. At a perfect point the sharpness is $w_1^2 + w_2^2$: lowest (2) at the balanced point $(1, 1)$, and higher the more lopsided the weights are.</p>
+  </section>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="4.25" data-tol="0.01">
+    <p>What is the sharpness at the perfect point $w_1 = 2$, $w_2 = 0.5$?</p>
+    <div class="explain">
+      <p>$w_1^2 + w_2^2 = 2^2 + 0.5^2 = 4 + 0.25 = 4.25$.</p>
+      <p>So a run can only settle there if $\eta &lt; 2/4.25 \approx 0.47$.</p>
+    </div>
+  </div>
+
+  <section>
+    <p>The run starts at the lopsided $w_1 = 2$, $w_2 = 0.2$. Press Run with $\eta = 0.1$: it slides to the nearest perfect point, which is about as lopsided and has sharpness a little over 4. Then try $0.6$ and $0.8$, and watch the sharpness trace against the red $2/\eta$ line.</p>
+    <div class="widget">
+      <svg class="plot" id="map" viewBox="0 0 320 200" role="img" aria-label="Map of the two weights, with the curve of perfect points and the path of training"></svg>
+      <svg class="plot" id="trace" viewBox="0 0 320 120" role="img" aria-label="Sharpness over the training steps, with the 2 over eta limit"></svg>
+      <label><span>learning rate η: <span class="readout" id="tr"></span></span>
+        <input type="range" id="teta" min="0.05" max="1.05" step="0.05" value="0.1" aria-label="learning rate"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="trun">Run</button>
+        <button type="button" class="kit-btn" id="tstep">Step</button>
+        <button type="button" class="kit-btn" id="treset">Reset</button>
+      </div>
+      <div class="stats">
+        <div><b id="tn"></b><span>steps</span></div>
+        <div><b id="tl"></b><span>loss</span></div>
+        <div><b id="ts"></b><span>sharpness</span></div>
+        <div><b id="tlim"></b><span>2/η</span></div>
+      </div>
+      <p class="msg" id="tmsg"></p>
+    </div>
+  </section>
+
+  <div class="q" data-id="q9" data-type="mcq">
+    <p>With $\eta = 0.8$ the limit is $2/0.8 = 2.5$, but the nearest perfect point has sharpness about 4.4. Where can the run settle?</p>
+    <button data-correct>At a flatter perfect point, with sharpness under 2.5</button>
+    <button>At the nearest perfect point, only more slowly</button>
+    <button>Nowhere: 4.4 is over 2.5, so the run must blow up</button>
+    <button>At a sharper perfect point, with sharpness over 4.4</button>
+    <div class="explain">
+      <p>Near the sharp point the factor is about $1 - 0.8 \times 4.4 \approx -2.5$, so the run can’t stay there: it bounces. But blowing up isn’t the only way out. The bounces fling it along the curve of perfect points, and it can only come to rest somewhere with sharpness under $2.5$, which here means close to the balanced $(1, 1)$ or $(-1, -1)$.</p>
+      <p>The learning rate didn’t just set the speed; it chose <em>which</em> answer the network ended up with.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>The edge of stability</h2>
+    <p>Real networks do a version of this all through training. In 2021 Jeremy Cohen and colleagues watched the sharpness of real networks trained by plain gradient descent on the full dataset (<a href="https://arxiv.org/abs/2103.00065">paper</a>). Two things kept happening:</p>
+    <ul>
+      <li>The sharpness <em>rose</em> as training went on (“progressive sharpening”), as if the network were drifting into narrower and narrower valleys.</li>
+      <li>When it reached $2/\eta$, it stopped there. Over the limit, the run starts to zigzag, and the zigzag itself pushes it back toward flatter ground, much like the toy. The sharpness then hovered right around $2/\eta$ for the rest of training, while the loss kept falling over the long run, but in a jagged way rather than smoothly.</li>
+    </ul>
+    <p>They called this the <strong>edge of stability</strong>: training sits right at the speed limit, held there by a tug of war between sharpening and bouncing. The old picture, where you pick $\eta$ small enough for the landscape, is backwards: the learning rate shapes which part of the landscape the network ends up in.</p>
+    <p>Real LLMs don’t train on the full dataset each step. Each step uses a small random <em>batch</em> of examples (Lesson 6), and each batch has its own slightly different landscape, so the steps are noisy. With batches, the same pull still happens, but sharpness usually levels off <em>below</em> $2/\eta$, and smaller batches or bigger learning rates steer training toward flatter regions. Many researchers think flatter answers also cope better with new data, though that’s still debated.</p>
+  </section>
+
+  <div class="q" data-id="q10" data-type="mcq">
+    <p>In full-batch gradient descent, what is the “edge of stability”?</p>
+    <button data-correct>Sharpness climbs to about $2/\eta$ and then hovers there</button>
+    <button>Sharpness drops to about $2/\eta$ and then stays below</button>
+    <button>The loss climbs until the trainer lowers the rate $\eta$</button>
+    <button>The rate $\eta$ climbs until the loss starts to blow up</button>
+    <div class="explain">Sharpness rises during training until it reaches the speed limit $2/\eta$. There, bouncing pushes the run back toward flatter ground, so the sharpness hovers near $2/\eta$ while the loss keeps falling, unevenly. Settling below the limit is what mini-batch training tends to do.</div>
+  </div>
+
+  <section>
+    <aside class="key"><p><strong>The landscape sets the rules of the walk.</strong> Gradient descent can stall at local minima, saddles and plateaus, but with billions of directions true traps are rare. Sharpness, how fast the slope changes, caps the learning rate at $2/s$, and since sharpness shifts as the weights move, training ends up living near that limit.</p></aside>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q11" data-type="mcq">
+    <p>Why do huge networks rarely get stuck in a bad local minimum?</p>
+    <button data-correct>A dip must curve up along every one of billions of directions</button>
+    <button>Backprop finds slopes too precisely to ever stop inside a dip</button>
+    <button>Their loss landscapes contain exactly one valley in all</button>
+    <button>Random starting weights always land in the best valley</button>
+    <div class="explain">A flat point is a trap only if every direction curves up. With billions of directions, a high-loss flat point almost always has some downhill direction, which makes it a saddle the ball eventually leaves. Big networks have huge numbers of valleys, and where they start is random.</div>
+  </div>
+
+  <div class="q" data-id="q12" data-type="num" data-answer="0.04" data-tol="0.0005">
+    <p>The sharpest direction in a region has sharpness 50. What is the largest stable learning rate?</p>
+    <div class="explain">
+      <p>$\eta &lt; 2/s = 2/50 = 0.04$.</p>
+      <p>Check: at $\eta = 0.04$ the factor is $1 - 0.04 \times 50 = 1 - 2 = -1$, bouncing forever. Anything smaller shrinks the gap.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q13" data-type="self">
+    <p>In your own words: why does the sharpest direction set the largest learning rate?</p>
+    <div class="explain">Each step multiplies the distance to the bottom by $1 - \eta s$ in each direction. If $\eta s$ is more than 2, that factor is below $-1$, so the ball overshoots further every step and that direction blows up. Every parameter shares the same $\eta$, so the one direction with the biggest sharpness decides how big $\eta$ can be: $\eta &lt; 2/s_{\max}$. The gentler directions then move slowly.</div>
+  </div>
+</main>
+
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (v) => { const r = Math.round(v * 100) / 100; return (Object.is(r, -0) ? 0 : r).toFixed(2); };
+  const big = (v) => Math.abs(v) >= 1e4 ? v.toExponential(1) : fmt(v);
+  const L = 30, R = 310, T = 10, B = 165;
+  // SVGs are built by script after the kit has rendered math, so labels are plain text.
+
+  // 1. Two valleys
+  (function () {
+    const f = (w) => w ** 4 / 4 - w * w + 0.3 * w + 1.5;
+    const df = (w) => w ** 3 - 2 * w + 0.3;
+    const d2f = (w) => 3 * w * w - 2;
+    const ETA = 0.1, WMIN = -2.2, WMAX = 2.2, LMAX = 3.4;
+    const xs = (w) => L + (Math.max(WMIN, Math.min(WMAX, w)) - WMIN) / (WMAX - WMIN) * (R - L);
+    const ys = (v) => B - Math.max(0, Math.min(v, LMAX)) / LMAX * (B - T);
+    let start = 1.8, w = start, n = 0, trail = [w];
+    const logged = new Set();
+    let curve = '';
+    for (let i = 0; i <= 160; i++) { const x = WMIN + i / 160 * (WMAX - WMIN); curve += (i ? 'L' : 'M') + xs(x).toFixed(1) + ' ' + ys(f(x)).toFixed(1); }
+
+    function draw() {
+      const pts = trail.map((t) => [xs(t), ys(f(t))]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      $('land').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/>`
+        + `<path class="ln" d="${curve}"/><path class="trail" d="${d}"/>`
+        + pts.slice(0, -1).map((p) => `<circle class="past" cx="${p[0]}" cy="${p[1]}" r="3"/>`).join('')
+        + `<circle class="ball" cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="7"/>`
+        + `<text x="${L}" y="${B + 18}">w = −2.2</text><text x="${xs(0)}" y="${B + 18}" text-anchor="middle">0</text><text x="${R}" y="${B + 18}" text-anchor="end">2.2</text>`
+        + `<text x="${L + 4}" y="${T + 10}">loss</text>`;
+      $('startr').textContent = start.toFixed(2);
+      $('ln').textContent = n; $('lw').textContent = fmt(w); $('ll').textContent = fmt(f(w)); $('ls').textContent = fmt(df(w));
+      const m = $('lmsg');
+      if (Math.abs(df(w)) < 0.01) {
+        let kind;
+        if (d2f(w) < 0) { kind = 'hump'; m.className = 'msg'; m.textContent = 'Balanced on the hump: the slope is 0 here too, but it’s a peak. Any nudge rolls off.'; }
+        else if (w < 0) { kind = 'global'; m.className = 'msg good'; m.textContent = `In the deepest valley, the global minimum (loss ${fmt(f(w))}).`; }
+        else { kind = 'local'; m.className = 'msg'; m.textContent = `Stuck in a local minimum (loss ${fmt(f(w))}): every small step goes up, but the left valley is lower.`; }
+        if (n > 0 && !logged.has(kind)) { logged.add(kind); Study.event({ type: 'landscape-settled', start, end: kind, steps: n }); }
+      } else { m.className = 'msg'; m.textContent = ''; }
+    }
+    function step(k) { for (let i = 0; i < k; i++) { w -= ETA * df(w); n++; trail.push(w); } draw(); }
+    function reset() { w = start; n = 0; trail = [w]; draw(); }
+    $('start').addEventListener('input', (e) => { start = Number(e.target.value); reset(); });
+    $('lstep').addEventListener('click', () => step(1));
+    $('lstep10').addEventListener('click', () => step(10));
+    $('lreset').addEventListener('click', reset);
+    draw();
+  })();
+
+  // 2. The speed limit on a bowl, L = (s/2) w^2
+  (function () {
+    const WMIN = -3, WMAX = 3, LMAX = 12, START = 1;
+    const xs = (v) => L + (Math.max(WMIN, Math.min(WMAX, v)) - WMIN) / (WMAX - WMIN) * (R - L);
+    const ys = (v) => B - Math.max(0, Math.min(v, LMAX)) / LMAX * (B - T);
+    let s = 8, eta = 0.05, w = START, n = 0, trail = [START];
+    const loss = (v) => s / 2 * v * v;
+
+    function draw() {
+      const edge = Math.min(WMAX, Math.sqrt(2 * LMAX / s));
+      let curve = '';
+      for (let i = 0; i <= 120; i++) { const v = -edge + i / 120 * 2 * edge; curve += (i ? 'L' : 'M') + xs(v).toFixed(1) + ' ' + ys(loss(v)).toFixed(1); }
+      const pts = trail.slice(-30).map((t) => [xs(t), ys(loss(t))]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      $('bowl').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/>`
+        + `<path class="ln" d="${curve}"/><path class="trail" d="${d}"/>`
+        + pts.slice(0, -1).map((p) => `<circle class="past" cx="${p[0]}" cy="${p[1]}" r="3"/>`).join('')
+        + `<circle class="ball" cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="7"/>`
+        + `<text x="${L}" y="${B + 18}">gap −3</text><text x="${xs(0)}" y="${B + 18}" text-anchor="middle">bottom</text><text x="${R}" y="${B + 18}" text-anchor="end">3</text>`
+        + `<text x="${L + 4}" y="${T + 10}">loss</text>`;
+      const k = 1 - eta * s;
+      $('sr').textContent = s.toFixed(1); $('er').textContent = eta.toFixed(3);
+      $('bk').textContent = fmt(k); $('blim').textContent = (2 / s).toFixed(3); $('bgap').textContent = big(w); $('bn').textContent = n;
+      const m = $('bmsg');
+      if (Math.abs(k + 1) < 1e-9) { m.className = 'msg'; m.textContent = 'Factor −1: bounces between the same two spots forever.'; }
+      else if (k < -1) { m.className = 'msg bad'; m.textContent = `Over the limit (η > ${(2 / s).toFixed(3)}): each jump lands further up the other wall.`; }
+      else if (Math.abs(k) < 1e-9) { m.className = 'msg good'; m.textContent = 'Factor 0: straight to the bottom in one step.'; }
+      else if (k < 0) { m.className = 'msg'; m.textContent = 'Zigzags in: overshoots, but by less each time.'; }
+      else { m.className = 'msg'; m.textContent = 'Creeps in from one side.'; }
+    }
+    function step(k) { for (let i = 0; i < k; i++) { if (Math.abs(w) > 1e9) break; w = (1 - eta * s) * w; n++; trail.push(w); } draw(); }
+    function reset() { w = START; n = 0; trail = [START]; draw(); }
+    $('s').addEventListener('input', (e) => { s = Number(e.target.value); reset(); });
+    $('eta').addEventListener('input', (e) => { eta = Number(e.target.value); reset(); });
+    $('bstep').addEventListener('click', () => step(1));
+    $('bstep5').addEventListener('click', () => step(5));
+    $('breset').addEventListener('click', reset);
+    draw();
+  })();
+
+  // 3. Two weights in a row: loss = ½(w1·w2 − 1)²
+  (function () {
+    const A0 = 2, B0 = 0.2, MAXN = 300;
+    const XR = 2.6, YR = 1.6, MX0 = 20, MX1 = 300, MY0 = 10, MY1 = 190;
+    const mx = (v) => MX0 + (Math.max(-XR, Math.min(XR, v)) + XR) / (2 * XR) * (MX1 - MX0);
+    const my = (v) => MY1 - (Math.max(-YR, Math.min(YR, v)) + YR) / (2 * YR) * (MY1 - MY0);
+    const loss = (a, b) => 0.5 * (a * b - 1) ** 2;
+    function sharp(a, b) { const p = b * b, q = a * a, c = 2 * a * b - 1; return (p + q) / 2 + Math.sqrt(((p - q) / 2) ** 2 + c * c); }
+    let eta = 0.1, a = A0, b = B0, n = 0, path = [[A0, B0]], hist = [sharp(A0, B0)], timer = null, state = '';
+    const logged = new Set();
+
+    let hyp = '';
+    for (const sgn of [1, -1]) {
+      let d = '';
+      for (let i = 0; i <= 60; i++) { const x = sgn * (1 / YR + i / 60 * (XR - 1 / YR)); d += (i ? 'L' : 'M') + mx(x).toFixed(1) + ' ' + my(1 / x).toFixed(1); }
+      hyp += `<path class="ln" style="stroke: var(--good)" d="${d}"/>`;
+    }
+
+    function drawMap() {
+      const pts = path.slice(-80).map((p) => [mx(p[0]), my(p[1])]);
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+      $('map').innerHTML = `<line class="ax" x1="${MX0}" y1="${my(0)}" x2="${MX1}" y2="${my(0)}"/><line class="ax" x1="${mx(0)}" y1="${MY0}" x2="${mx(0)}" y2="${MY1}"/>`
+        + hyp
+        + `<circle class="flat" cx="${mx(1)}" cy="${my(1)}" r="4"/><circle class="flat" cx="${mx(-1)}" cy="${my(-1)}" r="4"/>`
+        + `<text x="${mx(1) + 6}" y="${my(1) - 6}">flattest (1, 1)</text>`
+        + `<path class="trail" d="${d}"/>`
+        + `<circle class="ball" cx="${pts[pts.length - 1][0]}" cy="${pts[pts.length - 1][1]}" r="6"/>`
+        + `<text x="${MX1}" y="${my(0) - 5}" text-anchor="end">w₁</text><text x="${mx(0) + 5}" y="${MY0 + 10}">w₂</text>`;
+    }
+    function drawTrace() {
+      const TL = 30, TR = 310, TT = 8, TB = 100, SMAX = 6;
+      const span = Math.max(60, hist.length - 1);
+      const tx = (i) => TL + i / span * (TR - TL);
+      const ty = (v) => TB - Math.max(0, Math.min(v, SMAX)) / SMAX * (TB - TT);
+      const d = hist.map((v, i) => (i ? 'L' : 'M') + tx(i).toFixed(1) + ' ' + ty(v).toFixed(1)).join('');
+      const lim = 2 / eta;
+      let s = `<line class="ax" x1="${TL}" y1="${TB}" x2="${TR}" y2="${TB}"/><line class="ax" x1="${TL}" y1="${TT}" x2="${TL}" y2="${TB}"/>`;
+      if (lim <= SMAX) s += `<line class="lim" x1="${TL}" y1="${ty(lim)}" x2="${TR}" y2="${ty(lim)}"/><text class="limt" x="${TR}" y="${ty(lim) - 4}" text-anchor="end">2/η = ${fmt(lim)}</text>`;
+      else s += `<text class="limt" x="${TR}" y="${TT + 10}" text-anchor="end">2/η = ${fmt(lim)} (off the top)</text>`;
+      s += `<path class="tr" d="${d}"/>`;
+      s += `<text x="${TL - 4}" y="${ty(0) + 4}" text-anchor="end">0</text><text x="${TL - 4}" y="${ty(SMAX) + 4}" text-anchor="end">6</text>`;
+      s += `<text x="${TL + 4}" y="${TB + 14}">sharpness over steps</text><text x="${TR}" y="${TB + 14}" text-anchor="end">${span}</text>`;
+      $('trace').innerHTML = s;
+    }
+    function draw() {
+      drawMap(); drawTrace();
+      $('tr').textContent = eta.toFixed(2);
+      $('tn').textContent = n; $('tl').textContent = loss(a, b) < 0.01 ? loss(a, b).toExponential(0) : fmt(loss(a, b));
+      $('ts').textContent = fmt(sharp(a, b)); $('tlim').textContent = fmt(2 / eta);
+      const m = $('tmsg');
+      if (state === 'diverged') { m.className = 'msg bad'; m.textContent = 'Blew up: nowhere nearby was flat enough for this η.'; }
+      else if (state === 'settled') { m.className = 'msg good'; m.textContent = `Settled at w₁ = ${fmt(a)}, w₂ = ${fmt(b)}. Sharpness ${fmt(sharp(a, b))}, under 2/η = ${fmt(2 / eta)}.`; }
+      else if (n >= MAXN) { m.className = 'msg'; m.textContent = `Still bouncing after ${n} steps: nothing it has reached is flat enough yet.`; }
+      else { m.className = 'msg'; m.textContent = ''; }
+    }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } }
+    function step1() {
+      if (state || n >= MAXN) return false;
+      const r = a * b - 1, ga = r * b, gb = r * a;
+      a -= eta * ga; b -= eta * gb; n++;
+      if (!isFinite(a) || !isFinite(b) || Math.abs(a) > 50 || Math.abs(b) > 50) { state = 'diverged'; return false; }
+      path.push([a, b]); hist.push(sharp(a, b));
+      if (loss(a, b) < 1e-6) {
+        state = 'settled';
+        const key = eta.toFixed(2);
+        if (!logged.has(key)) { logged.add(key); Study.event({ type: 'eos-settled', lr: eta, sharpness: +sharp(a, b).toFixed(2), steps: n }); }
+        return false;
+      }
+      return true;
+    }
+    function reset() { stop(); a = A0; b = B0; n = 0; path = [[A0, B0]]; hist = [sharp(A0, B0)]; state = ''; draw(); }
+    $('teta').addEventListener('input', (e) => { eta = Number(e.target.value); reset(); });
+    $('tstep').addEventListener('click', () => { stop(); step1(); draw(); });
+    $('trun').addEventListener('click', () => {
+      stop();
+      let k = 0;
+      timer = setInterval(() => { const more = step1(); k++; draw(); if (!more || k >= 60) stop(); }, 60);
+    });
+    $('treset').addEventListener('click', reset);
+    draw();
+  })();
+})();
+</script>
+</body></html>
