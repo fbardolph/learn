@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training in practice</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .row .kit-btn { min-height: 44px; min-width: 88px; }
+  .plot { width: 100%; height: auto; display: block; }
+  .plot .ax { stroke: var(--line); stroke-width: 1; }
+  .plot .ln { fill: none; stroke: var(--muted); stroke-width: 2.5; }
+  .plot .true { stroke: var(--good); stroke-width: 2; }
+  .plot .zero { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+  .plot .dot { fill: var(--accent); opacity: .75; }
+  .plot .dot.wrong { fill: var(--bad); }
+  .plot .p-gd { fill: none; stroke: var(--muted); stroke-width: 2; }
+  .plot .p-mom { fill: none; stroke: var(--good); stroke-width: 2; }
+  .plot .p-adam { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .plot .c-gd { fill: var(--muted); }
+  .plot .c-mom { fill: var(--good); }
+  .plot .c-adam { fill: var(--accent); }
+  .plot .ring { fill: none; stroke: var(--line); stroke-width: 1; }
+  .plot .tr { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+  .plot .va { fill: none; stroke: var(--bad); stroke-width: 2.5; }
+  .plot .stop { stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 5 4; }
+  .plot text { fill: var(--muted); font: 11px var(--sans); }
+  .key-gd { color: var(--muted); } .key-mom { color: var(--good); } .key-adam { color: var(--accent); }
+  .msg { font: .9rem var(--sans); min-height: 1.4em; margin: .4rem 0 0; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Neural networks and gradient descent · Lesson 6</p>
+    <h1>Training in practice</h1>
+    <p class="lede">You’ll see the machinery a real training run wraps around gradient descent (batches, schedules, Adam) and the ways big runs go wrong.</p>
+  </header>
+
+  <section>
+    <h2>Warm-up: two signs to watch</h2>
+    <p>Two habits carry the rest of this lesson. In a gradient descent step you <em>subtract</em> the learning rate times the slope, so a negative slope moves the weight up. And in the backward pass, passing a slope back through a weight multiplies by that weight, minus sign and all.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="3.5" data-tol="0.001">
+    <p>$L(w) = (w - 5)^2$, slope $2w - 10$. Start at $w = 2$ with $\eta = 0.25$. What is $w$ after one step?</p>
+    <div class="explain">
+      <p>Slope at $w = 2$: $2(2) - 10 = 4 - 10 = -6$.</p>
+      <p>Step size: $\eta \times \text{slope} = 0.25 \times (-6) = -1.5$.</p>
+      <p>$w_{\text{new}} = w - \eta \times \text{slope} = 2 - (-1.5) = 2 + 1.5 = 3.5$.</p>
+      <p>The slope is negative, so downhill is to the right and $w$ grows, toward the bottom at 5.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q2" data-type="num" data-answer="10" data-tol="0.001">
+    <p>The network: $z = w_1 x$, $h = \text{ReLU}(z)$, $\hat y = w_2 h$, $L = (\hat y - y)^2$. With $x = 1$, $y = 2$, $w_1 = 3$, $w_2 = -1$: what is $\partial L/\partial w_1$?</p>
+    <div class="explain">
+      <p>Forward: $z = 3 \times 1 = 3$, $h = \text{ReLU}(3) = 3$, $\hat y = -1 \times 3 = -3$, error $e = \hat y - y = -3 - 2 = -5$.</p>
+      <p>At the loss: $\partial L/\partial \hat y = 2e = 2 \times (-5) = -10$.</p>
+      <p>Back through $w_2$ to $h$: times $w_2 = -1$, so $\partial L/\partial h = -10 \times (-1) = 10$. The two minus signs cancel.</p>
+      <p>Through the ReLU: $z = 3 > 0$, gate open, times 1: still $10$.</p>
+      <p>To $w_1$: times the value it multiplies, $x = 1$: $\partial L/\partial w_1 = 10 \times 1 = 10$.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Batches: a cheap, noisy slope</h2>
+    <p>The loss you train on is the average loss over the whole training set, so its slope is the average of every example’s slope. For an LLM that means trillions of tokens per step. Nobody waits for that.</p>
+    <p>Instead each step takes a small random handful of examples, a <strong>batch</strong>, averages <em>their</em> slopes, and steps. It’s an opinion poll instead of a census: a slightly wrong slope, but millions of times cheaper, so you can take vastly more steps. Gradient descent on random batches is called <strong>stochastic gradient descent (SGD)</strong> (“stochastic” means random).</p>
+    <p>Below, every example in a dataset has its own slope for one weight. They’re all over the place, but they average to $2$ (green line). Each dot is one batch’s estimate. Red dots point the wrong way.</p>
+    <div class="widget">
+      <svg class="plot" id="poll" viewBox="0 0 320 110" role="img" aria-label="Batch estimates of the slope scattered around the true average"></svg>
+      <label><span>batch size: <span class="readout" id="bsr"></span></span>
+        <input type="range" id="bs" min="0" max="4" step="1" value="0" aria-label="batch size"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="draw">Draw 20 batches</button>
+      </div>
+      <div class="stats">
+        <div><b id="spread"></b><span>spread</span></div>
+        <div><b id="wrong"></b><span>wrong way</span></div>
+      </div>
+    </div>
+    <p>The spread falls like $1/\sqrt{\text{batch size}}$: four times the batch, half the noise. Bigger batches also keep a GPU’s thousands of cores busy, so real runs use big ones. GPT-3 used batches of about 3.2 million tokens.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="0.75" data-tol="0.02">
+    <p>Batch noise shrinks like $1/\sqrt{\text{batch size}}$. At batch size 4 the spread is 3. What is it at batch size 64?</p>
+    <div class="explain">
+      <p>The batch grows $64 / 4 = 16$ times, so the spread shrinks by $\sqrt{16} = 4$.</p>
+      <p>$3 / 4 = 0.75$.</p>
+      <p>That’s 16 times the work for 4 times less noise, which is why batches stop paying off past some size.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Epochs</h2>
+    <p>One full pass through the training data is an <strong>epoch</strong>. Classic training (recognising digits, say) runs dozens of epochs, seeing each example many times.</p>
+    <p>LLMs are different: the data is so large that most runs see most of it about once, often less than one epoch. Data is starting to run short, though, and repeating it a few times turns out to be nearly as good as fresh text (one 2023 study found up to about four epochs cost little; <a href="https://arxiv.org/abs/2305.16264">paper</a>).</p>
+  </section>
+
+  <div class="q" data-id="q4" data-type="num" data-answer="4000" data-tol="0.5">
+    <p>A dataset has 2,000,000 examples and each step uses a batch of 500. How many steps make one epoch?</p>
+    <div class="explain">
+      <p>Each step uses 500 examples, so covering all of them takes $2{,}000{,}000 / 500 = 4{,}000$ steps.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>A learning rate that changes</h2>
+    <p>Real runs don’t keep $\eta$ fixed. They follow a <strong>learning-rate schedule</strong>, nearly always this shape:</p>
+    <svg class="plot" id="sched" viewBox="0 0 320 120" role="img" aria-label="Learning rate rising over a short warmup and then decaying along a cosine curve"></svg>
+    <ul>
+      <li><strong>Warmup</strong>: start near zero and ramp up over the first few thousand steps. At the start the weights are random, the slopes are large and erratic, and (as you’ll see) Adam hasn’t yet measured how big each weight’s slopes usually are. Full-size steps then can throw the run into sharp, unstable ground it never recovers from.</li>
+      <li><strong>Decay</strong>: lower $\eta$ slowly for the rest of the run. Batch noise means the ball never stops jiggling; smaller steps near the end let it settle deeper into the valley. GPT-3 warmed up, then decayed along a cosine curve to 10% of its peak.</li>
+    </ul>
+  </section>
+
+  <div class="q" data-id="q5" data-type="mcq">
+    <p>Why do training runs lower the learning rate near the end?</p>
+    <button data-correct>Batch noise keeps it jiggling; smaller steps let it settle lower</button>
+    <button>The slopes grow near the end, so steps must shrink to stay stable</button>
+    <button>Backprop gets costlier late in training, so steps are kept smaller</button>
+    <button>A smaller rate lets the run escape local minima it fell into earlier</button>
+    <div class="explain">
+      <p>Each batch’s slope is a noisy estimate, so even at the bottom the steps keep kicking the weights around, by an amount proportional to $\eta$. Shrinking $\eta$ shrinks the kicks and the run settles. Escaping dips needs <em>bigger</em> steps, not smaller, and backprop costs the same every step.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Better steps: momentum and Adam</h2>
+    <p>Lesson 5 left a problem: in a long valley the sharp direction caps $\eta$, so travel along the gentle direction crawls. Two fixes, which modern optimizers combine:</p>
+    <ul>
+      <li><strong>Momentum</strong>: step along a running average of recent slopes instead of just the current one, like a heavy ball. Across the valley the slopes flip sign each step and cancel out; along it they agree and add up, so the ball builds speed where it matters.</li>
+      <li>Per-weight scaling: keep a running average of each weight’s <em>squared</em> slope too, and divide that weight’s step by its square root. A weight whose slopes are always big gets its steps shrunk; one whose slopes are tiny gets them boosted. Every weight ends up moving at roughly the same pace, about $\eta$ per step.</li>
+    </ul>
+    <p>Both together is <strong>Adam</strong> (2014), still the default for training LLMs, usually in the variant AdamW. For each weight, with slope $g$:</p>
+    <p>$$m \leftarrow 0.9\,m + 0.1\,g \qquad v \leftarrow 0.999\,v + 0.001\,g^2 \qquad w \leftarrow w - \eta \frac{m}{\sqrt{v}}$$</p>
+    <p>($m$ is the momentum, $v$ the size tracker. Real Adam also corrects both for starting at zero and adds a tiny number under the division.) The price is memory: two extra numbers stored for every weight.</p>
+  </section>
+
+  <div class="q" data-id="q6" data-type="num" data-answer="0.01" data-tol="0.0005">
+    <p>Adam: $m$ averages $g$, $v$ averages $g^2$, step $= \eta\, m/\sqrt{v}$. With $\eta = 0.01$, a weight’s slope has been $g = 0.001$ every step for a long time. About how far does it move per step?</p>
+    <div class="explain">
+      <p>The averages have settled at the steady values: $m \approx 0.001$ and $v \approx 0.001^2 = 0.000001$.</p>
+      <p>$\sqrt{v} = \sqrt{0.000001} = 0.001$, so $m/\sqrt{v} = 0.001 / 0.001 = 1$.</p>
+      <p>Step $= 0.01 \times 1 = 0.01$.</p>
+      <p>Plain gradient descent would step $\eta \times g = 0.01 \times 0.001 = 0.00001$, a thousand times less. Adam’s step depends on how <em>consistent</em> the slope is, not how big.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Try it: three optimizers in a long valley</h2>
+    <p>The valley is $L = \tfrac12(x^2 + 50y^2)$: sharpness 50 across ($y$), 1 along ($x$). The bottom is the ring at $(0, 0)$. All three start at $(-4, 0.6)$. <span class="key-gd">Grey</span> is plain gradient descent at $\eta = 0.035$, just under its limit; <span class="key-mom">green</span> adds momentum; <span class="key-adam">orange</span> is Adam. Drag the steps slider.</p>
+    <div class="widget">
+      <svg class="plot" id="valley" viewBox="0 0 320 170" role="img" aria-label="Paths of three optimizers across a long narrow valley"></svg>
+      <label><span>steps: <span class="readout" id="nr"></span></span>
+        <input type="range" id="n" min="0" max="60" step="1" value="0" aria-label="number of steps"></label>
+      <div class="stats">
+        <div><b id="lgd"></b><span>loss, plain</span></div>
+        <div><b id="lmom"></b><span>loss, momentum</span></div>
+        <div><b id="ladam"></b><span>loss, Adam</span></div>
+      </div>
+    </div>
+    <p>Watch the grey path: it zigzags across and crawls along, exactly the trouble from Lesson 5. The others travel along the valley much faster: momentum by letting agreeing slopes add up, Adam by stepping about $\eta$ along $x$ even though $x$’s slopes are small. Neither stops dead at the bottom; both can overshoot and swing back, which is one more reason runs decay the learning rate at the end.</p>
+  </section>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="0.04" data-tol="0.0005">
+    <p>Plain gradient descent needs $\eta &lt; 2/s$ for every direction. In the valley $L = \tfrac12(x^2 + 50y^2)$ (sharpness 50 across, 1 along), what is the largest stable $\eta$?</p>
+    <div class="explain">
+      <p>The sharpest direction sets the limit: $2/50 = 0.04$.</p>
+      <p>Along $x$ each step then closes at most $0.04$ of the gap, which is why the grey path crawls. Adam sidesteps this by giving each direction a step of about $\eta$ whatever its sharpness.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Overfitting</h2>
+    <p>Low training loss isn’t the goal; doing well on data the network hasn’t seen is. So you hold back a slice of data, the <strong>validation set</strong>, never train on it, and check the loss on it now and then.</p>
+    <p>Run long enough over the same small dataset and a big network starts memorising its quirks: training loss keeps falling while validation loss turns and climbs. That’s <strong>overfitting</strong>. The simplest cure is to keep the weights from the epoch where validation loss bottomed out (“early stopping”); more data helps most of all.</p>
+    <svg class="plot" id="fit" viewBox="0 0 320 150" role="img" aria-label="Training loss falling steadily while validation loss falls and then rises"></svg>
+    <p>Because LLMs see most of their text only about once, classic overfitting is rare for them during pretraining. It comes back when you fine-tune a model on a small dataset for many epochs.</p>
+  </section>
+
+  <div class="q" data-id="q8" data-type="mcq">
+    <p>Training loss falls from 1.2 to 0.3 over 20 epochs. Validation loss falls to 0.9 by epoch 6, then rises to 1.4. What is happening?</p>
+    <button data-correct>Overfitting: keep the weights from around epoch 6</button>
+    <button>Underfitting: train past epoch 20 until validation falls</button>
+    <button>Divergence: lower the rate and restart from epoch 1</button>
+    <button>Batch noise: raise the batch size and keep the epoch 20 weights</button>
+    <div class="explain">
+      <p>Training loss still falling while validation loss climbs is the signature of memorising: the network is getting better at the examples it sees and worse at new ones. The epoch 6 weights generalise best. Divergence would show up in the training loss too, and batch noise wouldn’t produce a steady 14-epoch climb.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>When big runs go wrong</h2>
+    <p>A run with hundreds of billions of weights takes weeks on thousands of chips, and it doesn’t always go smoothly. The classic failure is a <strong>loss spike</strong>: the loss, falling nicely for days, suddenly jumps. Sometimes it comes back down by itself; sometimes it keeps climbing until the numbers overflow (<strong>divergence</strong>, often shown as the loss turning into NaN, “not a number”).</p>
+    <p>The causes are only partly understood, but Lesson 5 gives you the main suspect: some direction has grown sharper than $2/\eta$ allows, and the zigzag runs away. A batch of odd data can trigger it, and so can Adam, when a weight whose slopes were tiny for a long time suddenly gets a big one (small $v$, big $m/\sqrt{v}$).</p>
+    <p>The standard defences:</p>
+    <ul>
+      <li><strong>Gradient clipping</strong>: measure the length of the whole gradient (all slopes together, by Pythagoras); if it’s over a threshold, scale every slope down by the same factor so the length equals the threshold. Direction kept, step size capped.</li>
+      <li>Warmup, and a learning rate that isn’t too greedy.</li>
+      <li>Save <strong>checkpoints</strong> (copies of all the weights) regularly. Google’s PaLM team, training a 540-billion-weight model in 2022, handled spikes by restarting from a checkpoint about 100 steps before the spike and skipping the next few hundred batches of data (<a href="https://arxiv.org/abs/2204.02311">paper</a>). Meta published the logbook of its OPT-175B run, which records dozens of such restarts.</li>
+    </ul>
+  </section>
+
+  <div class="q" data-id="q9" data-type="num" data-answer="0.6" data-tol="0.001">
+    <p>Gradient clipping at length 1. The gradient is $(6, 8)$, with length $\sqrt{6^2 + 8^2} = 10$. What is its first slope after clipping?</p>
+    <div class="explain">
+      <p>The length is $10$, over the threshold of $1$, so every slope is scaled by $1/10$.</p>
+      <p>$(6, 8) \times \tfrac{1}{10} = (0.6, 0.8)$. Check the length: $\sqrt{0.36 + 0.64} = \sqrt{1} = 1$.</p>
+      <p>The first slope is $0.6$. The direction is unchanged; only the size is capped.</p>
+    </div>
+  </div>
+
+  <section>
+    <aside class="key"><p><strong>Real training is gradient descent plus guard rails.</strong> Slopes come from random batches, the learning rate warms up and decays, Adam gives every weight a step of about $\eta$, a validation set catches overfitting, and clipping plus checkpoints keep a weeks-long run alive through spikes.</p></aside>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="93750" data-tol="1000">
+    <p>GPT-3 trained on about 300 billion tokens in batches of about 3.2 million tokens. About how many steps was that?</p>
+    <div class="explain">
+      <p>Steps $= \dfrac{\text{tokens}}{\text{tokens per batch}} = \dfrac{300{,}000{,}000{,}000}{3{,}200{,}000}$.</p>
+      <p>Cancel five zeros from each: $\dfrac{3{,}000{,}000}{32} = 93{,}750$.</p>
+      <p>Under a hundred thousand steps, each one averaging the slopes from millions of tokens.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q11" data-type="mcq">
+    <p>Halfway through a big run the loss suddenly jumps and keeps climbing. What do teams usually do?</p>
+    <button data-correct>Reload a checkpoint from before the spike and skip those batches</button>
+    <button>Keep training at the same rate until the loss recovers on its own</button>
+    <button>Double the learning rate to push the run out of the sharp region</button>
+    <button>Throw the run away and start again from fresh random weights</button>
+    <div class="explain">
+      <p>A spike that keeps climbing usually ends in divergence, so waiting rarely works, and a bigger $\eta$ makes the instability worse. Starting from scratch wastes weeks. Rolling back a little and skipping the data that triggered it (often with a lower rate or tighter clipping) is the standard move, as in PaLM and OPT-175B.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q12" data-type="mcq">
+    <p>What does Adam do that plain gradient descent doesn’t?</p>
+    <button data-correct>Divides each weight’s step by the typical size of its slopes</button>
+    <button>Multiplies each weight’s step by the typical size of its slopes</button>
+    <button>Computes each weight’s slope from the full dataset every step</button>
+    <button>Picks the single sharpest direction and steps only along it</button>
+    <div class="explain">
+      <p>Adam keeps a running average of each weight’s squared slope, $v$, and divides that weight’s step by $\sqrt{v}$, after averaging the slopes for momentum. Weights with big slopes get smaller steps, weights with tiny slopes bigger ones, so each moves about $\eta$ per step. It still uses batches, like SGD.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q13" data-type="self">
+    <p>In your own words: why do runs start with a learning-rate warmup?</p>
+    <div class="explain">At the start the weights are random, so slopes are big and erratic, and Adam’s running averages of each weight’s slope size are built from only a few steps, so its step sizes are unreliable. Full-size steps then can land the run in sharp, unstable ground (over the $2/s$ limit) and blow it up. Ramping $\eta$ up over the first few thousand steps lets the weights and Adam’s estimates settle before the big steps start.</div>
+  </div>
+</main>
+
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (v, d = 2) => { const r = Number(v.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); };
+  // SVGs are built by script after the kit has rendered math, so labels are plain text.
+
+  // 1. Batches as an opinion poll
+  (function () {
+    let seed = 12345;
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const N = 5000, MEAN = 2, SD = 6;
+    const data = [];
+    for (let i = 0; i < N; i++) {
+      const u = rand() || 1e-9, v = rand();
+      data.push(MEAN + SD * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v));
+    }
+    const truth = data.reduce((a, b) => a + b, 0) / N;
+    const SIZES = [1, 4, 16, 64, 256];
+    const XMIN = -14, XMAX = 18, L = 20, R = 300, Y = 60;
+    const xs = (v) => L + (Math.max(XMIN, Math.min(XMAX, v)) - XMIN) / (XMAX - XMIN) * (R - L);
+    let size = 1, est = [];
+    const logged = new Set();
+
+    function draw() {
+      let s = `<line class="ax" x1="${L}" y1="${Y + 20}" x2="${R}" y2="${Y + 20}"/>`
+        + `<line class="zero" x1="${xs(0)}" y1="10" x2="${xs(0)}" y2="${Y + 20}"/>`
+        + `<line class="true" x1="${xs(truth)}" y1="10" x2="${xs(truth)}" y2="${Y + 20}"/>`;
+      est.forEach((e, i) => { s += `<circle class="dot${e < 0 ? ' wrong' : ''}" cx="${xs(e).toFixed(1)}" cy="${(Y - 30 + (i % 5) * 12).toFixed(1)}" r="5"/>`; });
+      s += `<text x="${xs(0)}" y="${Y + 36}" text-anchor="middle">0</text><text x="${xs(truth) + 4}" y="20">true 2</text>`
+        + `<text x="${L}" y="${Y + 36}">−14</text><text x="${R}" y="${Y + 36}" text-anchor="end">18</text>`;
+      $('poll').innerHTML = s;
+      $('bsr').textContent = size;
+      if (est.length) {
+        const m = est.reduce((a, b) => a + b, 0) / est.length;
+        const sd = Math.sqrt(est.reduce((a, b) => a + (b - m) ** 2, 0) / est.length);
+        $('spread').textContent = fmt(sd); $('wrong').textContent = est.filter((e) => e < 0).length + ' / 20';
+      } else { $('spread').textContent = '–'; $('wrong').textContent = '–'; }
+    }
+    function drawBatches() {
+      est = [];
+      for (let k = 0; k < 20; k++) {
+        let sum = 0;
+        for (let i = 0; i < size; i++) sum += data[Math.floor(Math.random() * N)];
+        est.push(sum / size);
+      }
+      draw();
+      if (!logged.has(size)) { logged.add(size); Study.event({ type: 'batch-drawn', size }); }
+    }
+    $('bs').addEventListener('input', (e) => { size = SIZES[Number(e.target.value)]; est = []; draw(); });
+    $('draw').addEventListener('click', drawBatches);
+    draw();
+  })();
+
+  // 2. Warmup + cosine schedule
+  (function () {
+    const L = 30, R = 310, T = 12, B = 95, WARM = 0.05;
+    const lr = (t) => t < WARM ? t / WARM : 0.1 + 0.9 * 0.5 * (1 + Math.cos(Math.PI * (t - WARM) / (1 - WARM)));
+    let d = '';
+    for (let i = 0; i <= 200; i++) { const t = i / 200; d += (i ? 'L' : 'M') + (L + t * (R - L)).toFixed(1) + ' ' + (B - lr(t) * (B - T)).toFixed(1); }
+    $('sched').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${B}"/>`
+      + `<path class="tr" d="${d}"/>`
+      + `<text x="${L + 18}" y="${T + 4}">peak</text><text x="${L + 14}" y="${B - 30}">warmup</text>`
+      + `<text x="${R}" y="${B - 16}" text-anchor="end">decay to 10%</text>`
+      + `<text x="${L - 4}" y="${T + 8}" text-anchor="end">η</text><text x="${R}" y="${B + 16}" text-anchor="end">training steps →</text>`;
+  })();
+
+  // 3. Three optimizers in L = ½(x² + 50y²)
+  (function () {
+    const S = 50, X0 = -4, Y0 = 0.6, N = 60;
+    const grad = (x, y) => [x, S * y];
+    const loss = (p) => 0.5 * (p[0] * p[0] + S * p[1] * p[1]);
+    function gd(eta) { let x = X0, y = Y0; const p = [[x, y]]; for (let i = 0; i < N; i++) { const [a, b] = grad(x, y); x -= eta * a; y -= eta * b; p.push([x, y]); } return p; }
+    function mom(eta, beta) { let x = X0, y = Y0, vx = 0, vy = 0; const p = [[x, y]]; for (let i = 0; i < N; i++) { const [a, b] = grad(x, y); vx = beta * vx + a; vy = beta * vy + b; x -= eta * vx; y -= eta * vy; p.push([x, y]); } return p; }
+    function adam(eta) {
+      let x = X0, y = Y0, mx = 0, my = 0, vx = 0, vy = 0; const b1 = 0.9, b2 = 0.999; const p = [[x, y]];
+      for (let t = 1; t <= N; t++) {
+        const [a, b] = grad(x, y);
+        mx = b1 * mx + (1 - b1) * a; my = b1 * my + (1 - b1) * b;
+        vx = b2 * vx + (1 - b2) * a * a; vy = b2 * vy + (1 - b2) * b * b;
+        const c1 = 1 - b1 ** t, c2 = 1 - b2 ** t;
+        x -= eta * (mx / c1) / (Math.sqrt(vx / c2) + 1e-8); y -= eta * (my / c1) / (Math.sqrt(vy / c2) + 1e-8);
+        p.push([x, y]);
+      }
+      return p;
+    }
+    const runs = { gd: gd(0.035), mom: mom(0.01, 0.8), adam: adam(0.15) };
+    const XMIN = -4.5, XMAX = 1.2, YR = 1, L = 10, R = 310, T = 10, B = 160;
+    const xs = (v) => L + (Math.max(XMIN, Math.min(XMAX, v)) - XMIN) / (XMAX - XMIN) * (R - L);
+    const ys = (v) => B - (Math.max(-YR, Math.min(YR, v)) + YR) / (2 * YR) * (B - T);
+    let rings = '';
+    for (const c of [0.5, 2, 4.5, 8]) {
+      const rx = Math.sqrt(2 * c), ry = Math.sqrt(2 * c / S);
+      rings += `<ellipse class="ring" cx="${xs(0)}" cy="${ys(0)}" rx="${(rx / (XMAX - XMIN) * (R - L)).toFixed(1)}" ry="${(ry / (2 * YR) * (B - T)).toFixed(1)}"/>`;
+    }
+    let shown = false;
+    function draw(n) {
+      let s = rings + `<circle class="ring" cx="${xs(0)}" cy="${ys(0)}" r="4"/>`;
+      for (const k of ['gd', 'mom', 'adam']) {
+        const pts = runs[k].slice(0, n + 1);
+        s += `<path class="p-${k}" d="${pts.map((p, i) => (i ? 'L' : 'M') + xs(p[0]).toFixed(1) + ' ' + ys(p[1]).toFixed(1)).join('')}"/>`;
+        const last = pts[pts.length - 1];
+        s += `<circle class="c-${k}" cx="${xs(last[0]).toFixed(1)}" cy="${ys(last[1]).toFixed(1)}" r="5"/>`;
+      }
+      s += `<text x="${R}" y="${B - 2}" text-anchor="end">x (gentle) →</text><text x="${L + 2}" y="${T + 8}">y (sharp)</text>`;
+      $('valley').innerHTML = s;
+      $('nr').textContent = n;
+      $('lgd').textContent = fmt(loss(runs.gd[n])); $('lmom').textContent = fmt(loss(runs.mom[n])); $('ladam').textContent = fmt(loss(runs.adam[n]));
+      if (n === N && !shown) { shown = true; Study.event({ type: 'optimizers-compared', gd: +loss(runs.gd[N]).toFixed(3), momentum: +loss(runs.mom[N]).toFixed(3), adam: +loss(runs.adam[N]).toFixed(3) }); }
+    }
+    $('n').addEventListener('input', (e) => draw(Number(e.target.value)));
+    draw(0);
+  })();
+
+  // 4. Overfitting curves
+  (function () {
+    const L = 30, R = 310, T = 10, B = 120, EMAX = 20, YMAX = 2;
+    const train = (t) => 0.2 + 1.3 * Math.exp(-t / 6);
+    const val = (t) => 0.75 + 0.65 * Math.exp(-t / 4) + 0.008 * t ** 1.5;
+    const xs = (t) => L + t / EMAX * (R - L);
+    const ys = (v) => B - Math.min(v, YMAX) / YMAX * (B - T);
+    let dt = '', dv = '', best = 0;
+    for (let i = 0; i <= 100; i++) {
+      const t = i / 100 * EMAX;
+      dt += (i ? 'L' : 'M') + xs(t).toFixed(1) + ' ' + ys(train(t)).toFixed(1);
+      dv += (i ? 'L' : 'M') + xs(t).toFixed(1) + ' ' + ys(val(t)).toFixed(1);
+      if (val(t) < val(best)) best = t;
+    }
+    $('fit').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${B}"/>`
+      + `<line class="stop" x1="${xs(best)}" y1="${T}" x2="${xs(best)}" y2="${B}"/>`
+      + `<path class="tr" d="${dt}"/><path class="va" d="${dv}"/>`
+      + `<text x="${xs(best) + 4}" y="${T + 10}">stop here</text>`
+      + `<text x="${R}" y="${ys(val(EMAX)) - 6}" text-anchor="end">validation</text>`
+      + `<text x="${R}" y="${ys(train(EMAX)) - 6}" text-anchor="end">training</text>`
+      + `<text x="${L - 4}" y="${T + 8}" text-anchor="end">loss</text><text x="${R}" y="${B + 16}" text-anchor="end">epochs →</text>`;
+  })();
+})();
+</script>
+</body></html>
