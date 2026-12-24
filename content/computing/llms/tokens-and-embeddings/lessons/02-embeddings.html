@@ -160,7 +160,7 @@
     <p>After training, “ cat” and “ kitten” have embeddings with cosine similarity near 0.8. Why did they end up so close?</p>
     <button>The tokenizer gave them neighbouring token IDs</button>
     <button>Their spellings share several of the same letters</button>
-    <button data-correct>They appear in similar contexts, so training pulled them together</button>
+    <button data-correct>They turn up in the same kinds of sentences</button>
     <button>Engineers grouped animal words before training began</button>
     <div class="explain">Embeddings are learned weights. Words that show up in the same kinds of sentences have to lead to similar next-token predictions, so gradient descent pushes their rows in the same direction. IDs and spelling play no part; nobody hand-places anything.</div>
   </div>
