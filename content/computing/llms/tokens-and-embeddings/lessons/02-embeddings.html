@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Embeddings</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .plot { width: 100%; max-width: 360px; height: auto; display: block; margin: 0 auto; touch-action: manipulation; }
+  .plot .ax { stroke: var(--line); stroke-width: 1; }
+  .plot .pt { fill: var(--muted); }
+  .plot .pt.on { fill: var(--accent); }
+  .plot .hit { fill: transparent; cursor: pointer; }
+  .plot .arr-a { stroke: var(--accent); stroke-width: 2.5; }
+  .plot .arr-b { stroke: var(--good); stroke-width: 2.5; }
+  .plot .tip-a { fill: var(--accent); }
+  .plot .tip-b { fill: var(--good); }
+  .plot text { fill: var(--ink); font: 12px var(--sans); pointer-events: none; }
+  .plot text.dim { fill: var(--muted); font-size: 10px; }
+  .calc { font: .95rem/1.6 var(--mono); font-variant-numeric: tabular-nums; margin: 0; overflow-wrap: anywhere; }
+  .calc > b { color: var(--accent); }
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .table-wrap > table { border-collapse: collapse; font: .9rem var(--mono); font-variant-numeric: tabular-nums; }
+  .table-wrap td, .table-wrap th { border: 1px solid var(--line); padding: .3rem .5rem; text-align: right; }
+  .table-wrap th { font-family: var(--sans); font-weight: 600; color: var(--muted); text-align: left; }
+  .table-wrap tr.pick > td, .table-wrap tr.pick > th { background: var(--accent-soft); color: var(--ink); }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Tokens and embeddings · Lesson 2</p>
+    <h1>Embeddings</h1>
+    <p class="lede">A token ID is just a label. You’ll see how a model swaps each ID for a list of numbers, a point in space where similar meanings sit close together, and how to measure “close”.</p>
+  </header>
+
+  <section>
+    <h2>IDs carry no meaning</h2>
+    <p>Lesson 1 ended with text turned into token IDs, numbers like 3797 or 9703. But those numbers are arbitrary, like jersey numbers. Token 3797 isn’t “bigger” than token 12, and two IDs that sit next to each other needn’t mean anything alike. Feeding raw IDs into a network’s arithmetic would be nonsense.</p>
+    <p>What we want instead: a description of each token that the network can compute with, where tokens used alike look alike.</p>
+  </section>
+
+  <section>
+    <h2>The embedding table</h2>
+    <p>The fix is a big table with one row per token in the vocabulary. Each row is a list of numbers, a <strong>vector</strong>. To read a token, the model looks up its row. That row is the token’s <strong>embedding</strong>.</p>
+    <div class="table-wrap"><table aria-label="toy embedding table">
+      <tr><th>token</th><td>dim 1</td><td>dim 2</td><td>dim 3</td><td>dim 4</td></tr>
+      <tr><th>“ the”</th><td>0.02</td><td>−0.11</td><td>0.07</td><td>0.30</td></tr>
+      <tr class="pick"><th>“ cat”</th><td>0.81</td><td>0.44</td><td>−0.23</td><td>0.05</td></tr>
+      <tr><th>“ dog”</th><td>0.76</td><td>0.39</td><td>−0.31</td><td>0.12</td></tr>
+      <tr><th>“ bread”</th><td>−0.52</td><td>0.61</td><td>0.48</td><td>−0.09</td></tr>
+    </table></div>
+    <p class="calc">(A made-up 4-dimensional toy. Real rows are much longer.)</p>
+    <p>Where do the numbers come from? Nobody writes them. They start random and are <em>weights</em>, trained by gradient descent like every other weight in the network. Real tables are wide: GPT-2’s smallest version gives each of its 50,257 tokens a row of 768 numbers.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="38597376" data-tol="0">
+    <p>An embedding table has one row per token and one column per dimension. GPT-2 small: 50,257 tokens, 768 dimensions. How many numbers (parameters) are in the table?</p>
+    <div class="explain">
+      <p>Rows × columns: $50{,}257 \times 768$.</p>
+      <p>Split it: $50{,}000 \times 768 = 38{,}400{,}000$ and $257 \times 768 = 197{,}376$.</p>
+      <p>Add: $38{,}400{,}000 + 197{,}376 = 38{,}597{,}376$, about 38.6 million: roughly a third of GPT-2 small’s 124 million parameters.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q2" data-type="mcq">
+    <p>A model reads the token “ cat”. What does the embedding step do with it?</p>
+    <button>Computes a vector from the letters c, a and t</button>
+    <button data-correct>Picks out the row of a learned table for that ID</button>
+    <button>Looks the word up in a dictionary of definitions</button>
+    <button>Multiplies the ID by a single learned weight</button>
+    <div class="explain">It’s a lookup: the token ID is a row number, and the row (a learned vector) is the embedding. The letters never enter into it; that’s the strawberry problem from Lesson 1 again.</div>
+  </div>
+
+  <section>
+    <h2>Words as points</h2>
+    <p>A vector of 2 numbers is a point on a flat map; 3 numbers, a point in a room; 768 numbers, a point in a space we can’t picture but can compute with just the same. Training arranges the points so that tokens used in similar ways land near each other.</p>
+    <p>Here is a toy 2-dimensional embedding. Tap two words to compare them. Arrows run from the origin to each word.</p>
+    <div class="widget">
+      <svg class="plot" id="map" viewBox="0 0 320 320" role="img" aria-label="Toy word embeddings on a 2-D map"></svg>
+      <p class="calc" id="calc">Tap a word.</p>
+      <div class="stats">
+        <div><b id="st-dot">–</b><span>dot product</span></div>
+        <div><b id="st-cos">–</b><span>cosine similarity</span></div>
+      </div>
+    </div>
+    <p>Animals cluster in one region, food in another, vehicles in a third. Real embedding dimensions don’t have tidy labels like “animal-ness”; meaning is spread across all of them. But the clustering is real.</p>
+  </section>
+
+  <section>
+    <h2>Measuring closeness: the dot product</h2>
+    <p>The basic tool is the <strong>dot product</strong>: multiply matching entries and add them up. For $a = (a_1, a_2)$ and $b = (b_1, b_2)$:</p>
+    $$a \cdot b = a_1 b_1 + a_2 b_2$$
+    <p>If two vectors point the same way, their entries agree in sign and the products pile up into a big positive number. At right angles, they cancel to 0. Pointing opposite ways, the sum goes negative. With 768 dimensions, it’s the same recipe with 768 products.</p>
+    <p>Example: $a = (3, 4)$ and $b = (4, 3)$. Then $a \cdot b = 3 \times 4 + 4 \times 3 = 12 + 12 = 24$. Swap in $c = (4, -3)$: $a \cdot c = 3 \times 4 + 4 \times (-3) = 12 - 12 = 0$. The arrows to $a$ and $c$ are at right angles.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="-5" data-tol="0">
+    <p>Dot product: $a \cdot b = a_1 b_1 + a_2 b_2$. What is $a \cdot b$ for $a = (2, -1)$ and $b = (-1, 3)$?</p>
+    <div class="explain">
+      <p>$a_1 b_1 = 2 \times (-1) = -2$.</p>
+      <p>$a_2 b_2 = (-1) \times 3 = -3$.</p>
+      <p>Sum: $-2 + (-3) = -5$. Negative, so the two arrows point in broadly opposite directions.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Cosine similarity: direction only</h2>
+    <p>The dot product has a flaw: it also grows with length. Double a vector and its dot products double, even though it points the same way. Slide the length below and watch.</p>
+    <div class="widget">
+      <svg class="plot" id="ang" viewBox="0 0 320 200" role="img" aria-label="Two arrows with adjustable angle and length"></svg>
+      <label><span>angle between them: <span class="readout" id="angr"></span></span>
+        <input type="range" id="angs" min="0" max="180" step="5" value="40" aria-label="angle in degrees"></label>
+      <label><span>length of the green arrow: <span class="readout" id="lenr"></span></span>
+        <input type="range" id="lens" min="1" max="4" step="0.5" value="2" aria-label="length of green arrow"></label>
+      <div class="stats">
+        <div><b id="a-dot">–</b><span>dot product</span></div>
+        <div><b id="a-cos">–</b><span>cosine similarity</span></div>
+      </div>
+    </div>
+    <p>To compare directions alone, divide by both lengths. That’s <strong>cosine similarity</strong>:</p>
+    $$\cos(a, b) = \frac{a \cdot b}{|a|\,|b|}, \qquad |a| = \sqrt{a_1^2 + a_2^2}$$
+    <p>It always lands between −1 and 1: 1 for the same direction, 0 for right angles, −1 for opposite. (It is the cosine of the angle between the arrows, hence the name.) Back to the example: $a = (3, 4)$ has length $\sqrt{9 + 16} = \sqrt{25} = 5$, and so does $b = (4, 3)$. So $\cos(a, b) = \tfrac{24}{5 \times 5} = \tfrac{24}{25} = 0.96$: nearly the same direction.</p>
+  </section>
+
+  <aside class="key"><p>An embedding turns each token into a vector. Similar meanings point in similar directions, and cosine similarity measures how similar: near 1 alike, near 0 unrelated.</p></aside>
+
+  <div class="q" data-id="q4" data-type="num" data-answer="0.8" data-tol="0.01">
+    <p>$\cos(a, b) = \dfrac{a_1 b_1 + a_2 b_2}{|a|\,|b|}$ with $|a| = \sqrt{a_1^2 + a_2^2}$. What is the cosine similarity of $a = (1, 2)$ and $b = (2, 1)$?</p>
+    <div class="explain">
+      <p>Dot product: $1 \times 2 + 2 \times 1 = 2 + 2 = 4$.</p>
+      <p>Lengths: $|a| = \sqrt{1 + 4} = \sqrt5$ and $|b| = \sqrt{4 + 1} = \sqrt5$, so $|a|\,|b| = \sqrt5 \times \sqrt5 = 5$.</p>
+      <p>Cosine: $\tfrac45 = 0.8$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q5" data-type="mcq">
+    <p>Vector $b$ is vector $a$ doubled: $a = (1, 3)$, $b = (2, 6)$. What happens to the dot product with any third vector, and to the cosine?</p>
+    <button>The dot product stays the same, the cosine doubles</button>
+    <button data-correct>The dot product doubles, the cosine stays the same</button>
+    <button>Both double, because both depend on $b$’s length</button>
+    <button>Both stay the same, because $b$ points the same way</button>
+    <div class="explain">Doubling every entry doubles every product in $a_1 c_1 + a_2 c_2$, so the dot product doubles. Cosine divides by the length, which also doubles, so the 2s cancel. That’s the point of cosine: it compares direction and ignores length.</div>
+  </div>
+
+  <section>
+    <h2>Why similar words end up close</h2>
+    <p>Nobody tells the model that “cat” and “kitten” are related. The linguist J. R. Firth put the idea in 1957: “You shall know a word by the company it keeps.”</p>
+    <p>During training the model must predict the next token. “cat” and “kitten” appear in similar sentences (“the ___ purred”, “fed the ___”), so whatever their embeddings feed into the network has to produce similar predictions. Gradient descent nudges both rows the same way, again and again, and they drift together. “bread” lives in different sentences, so it drifts elsewhere.</p>
+    <p>One limit to keep in mind: there is one row per <em>token</em>, not per meaning. “ bank” gets a single vector whether it’s a river bank or a savings bank. Sorting out which one is meant is the job of the layers that come later, using the surrounding words: that’s attention, in a later leaf.</p>
+  </section>
+
+  <div class="q" data-id="q6" data-type="mcq">
+    <p>After training, “ cat” and “ kitten” have embeddings with cosine similarity near 0.8. Why did they end up so close?</p>
+    <button>The tokenizer gave them neighbouring token IDs</button>
+    <button>Their spellings share several of the same letters</button>
+    <button data-correct>They appear in similar contexts, so training pulled them together</button>
+    <button>Engineers grouped animal words before training began</button>
+    <div class="explain">Embeddings are learned weights. Words that show up in the same kinds of sentences have to lead to similar next-token predictions, so gradient descent pushes their rows in the same direction. IDs and spelling play no part; nobody hand-places anything.</div>
+  </div>
+
+  <section>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="0.707" data-tol="0.01">
+    <p>$\cos(a, b) = \dfrac{a \cdot b}{|a|\,|b|}$. What is the cosine similarity of $a = (2, 0)$ and $b = (3, 3)$? (Two decimal places is fine.)</p>
+    <div class="explain">
+      <p>Dot product: $2 \times 3 + 0 \times 3 = 6$.</p>
+      <p>Lengths: $|a| = \sqrt{4 + 0} = 2$; $|b| = \sqrt{9 + 9} = \sqrt{18} \approx 4.243$.</p>
+      <p>Cosine: $\tfrac{6}{2 \times 4.243} = \tfrac{6}{8.485} \approx 0.707$. The arrows are 45° apart, and $\cos 45° \approx 0.707$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="64000" data-tol="0">
+    <p>A toy model has a 1,000-token vocabulary and 64-dimensional embeddings. How many parameters are in its embedding table?</p>
+    <div class="explain">One row per token, one number per dimension: $1{,}000 \times 64 = 64{,}000$.</div>
+  </div>
+
+  <div class="q" data-id="q9" data-type="text" data-answer="cosine similarity|cosine|cos|cosine similarities">
+    <p>Which measure compares two vectors by direction alone, giving 1 for the same direction and 0 for right angles?</p>
+    <div class="explain"><strong>Cosine similarity</strong>: the dot product divided by both lengths, $\tfrac{a \cdot b}{|a|\,|b|}$.</div>
+  </div>
+
+  <div class="q" data-id="q10" data-type="self">
+    <p>In your own words: why does a language model swap token IDs for embeddings instead of using the IDs directly?</p>
+    <div class="explain">Token IDs are arbitrary labels: their size and order mean nothing, so arithmetic on them is meaningless. An embedding gives each token a learned vector the network can compute with, and training places tokens used in similar ways near each other, so what the model learns about one word carries over to similar ones.</div>
+  </div>
+</main>
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (v, d = 2) => { const r = Number(v.toFixed(d)); return (Object.is(r, -0) ? 0 : r).toFixed(d); };
+  const num = (v) => (v < 0 ? '−' : '') + Math.abs(v);
+  // SVGs are built by script after the kit has rendered math, so labels are plain text.
+
+  // 1. Toy 2-D embedding map
+  (function () {
+    const W = [
+      ['cat', 4.2, 3.4], ['kitten', 2.6, 4.2], ['dog', 4.4, 1.2], ['puppy', 3, 2.2],
+      ['apple', -3.4, 3.6], ['bread', -4.2, 1.4], ['cheese', -2.4, 2.2],
+      ['car', 1.8, -3.6], ['truck', 3.4, -4], ['bus', 0.4, -4.4],
+    ];
+    const C = 160, S = 28; // centre and pixels per unit
+    const px = (x) => C + x * S, py = (y) => C - y * S;
+    let sel = [];
+    function arrow(x, y, cls) {
+      const X = px(x), Y = py(y), a = Math.atan2(Y - C, X - C), h = 9;
+      return `<line class="arr-${cls}" x1="${C}" y1="${C}" x2="${X.toFixed(1)}" y2="${Y.toFixed(1)}"/>`
+        + `<polygon class="tip-${cls}" points="${X.toFixed(1)},${Y.toFixed(1)} ${(X - h * Math.cos(a - 0.4)).toFixed(1)},${(Y - h * Math.sin(a - 0.4)).toFixed(1)} ${(X - h * Math.cos(a + 0.4)).toFixed(1)},${(Y - h * Math.sin(a + 0.4)).toFixed(1)}"/>`;
+    }
+    function draw() {
+      let s = `<line class="ax" x1="10" y1="${C}" x2="310" y2="${C}"/><line class="ax" x1="${C}" y1="10" x2="${C}" y2="310"/>`;
+      sel.forEach((i, k) => { s += arrow(W[i][1], W[i][2], k ? 'b' : 'a'); });
+      W.forEach(([w, x, y], i) => {
+        const on = sel.includes(i);
+        const anchor = x < 0 ? 'end' : 'start', dx = x < 0 ? -10 : 10;
+        s += `<circle class="pt${on ? ' on' : ''}" cx="${px(x)}" cy="${py(y)}" r="6"/>`
+          + `<text x="${px(x) + dx}" y="${py(y) + 4}" text-anchor="${anchor}">${w}</text>`
+          + `<circle class="hit" data-i="${i}" cx="${px(x)}" cy="${py(y)}" r="22"/>`;
+      });
+      s += `<text class="dim" x="306" y="${C - 4}" text-anchor="end">dim 1</text><text class="dim" x="${C + 4}" y="20">dim 2</text>`;
+      $('map').innerHTML = s;
+      $('map').querySelectorAll('.hit').forEach((h) => h.addEventListener('click', () => pick(+h.dataset.i)));
+      if (sel.length < 2) {
+        $('calc').textContent = sel.length ? `${W[sel[0]][0]} = (${num(W[sel[0]][1])}, ${num(W[sel[0]][2])}). Tap a second word.` : 'Tap a word.';
+        $('st-dot').textContent = '–'; $('st-cos').textContent = '–';
+        return;
+      }
+      const [a, b] = sel.map((i) => W[i]);
+      const dot = a[1] * b[1] + a[2] * b[2];
+      const la = Math.hypot(a[1], a[2]), lb = Math.hypot(b[1], b[2]);
+      const cos = dot / (la * lb);
+      $('calc').innerHTML = `${a[0]} = (${num(a[1])}, ${num(a[2])}), ${b[0]} = (${num(b[1])}, ${num(b[2])})<br>`
+        + `dot = ${num(a[1])}×${num(b[1])} + ${num(a[2])}×${num(b[2])} = ${fmt(dot)}<br>`
+        + `lengths ${fmt(la)} and ${fmt(lb)}, so cos = ${fmt(dot)} ÷ ${fmt(la * lb)} = <b>${fmt(cos)}</b>`;
+      $('st-dot').textContent = fmt(dot, 1);
+      $('st-cos').textContent = fmt(cos);
+    }
+    function pick(i) {
+      if (sel.includes(i)) sel = sel.filter((j) => j !== i);
+      else { sel.push(i); if (sel.length > 2) sel.shift(); }
+      draw();
+    }
+    draw();
+  })();
+
+  // 2. Angle and length: dot product versus cosine
+  (function () {
+    const OX = 40, OY = 170, S = 32, LA = 3;
+    function draw() {
+      const deg = +$('angs').value, lb = +$('lens').value, t = deg * Math.PI / 180;
+      const tip = (x, y, cls) => {
+        const X = OX + x * S, Y = OY - y * S, a = Math.atan2(Y - OY, X - OX), h = 9;
+        return `<line class="arr-${cls}" x1="${OX}" y1="${OY}" x2="${X.toFixed(1)}" y2="${Y.toFixed(1)}"/>`
+          + `<polygon class="tip-${cls}" points="${X.toFixed(1)},${Y.toFixed(1)} ${(X - h * Math.cos(a - 0.4)).toFixed(1)},${(Y - h * Math.sin(a - 0.4)).toFixed(1)} ${(X - h * Math.cos(a + 0.4)).toFixed(1)},${(Y - h * Math.sin(a + 0.4)).toFixed(1)}"/>`;
+      };
+      // keep the drawing inside the box when the green arrow points left
+      const ox = deg > 90 ? 160 : OX;
+      const shift = ox - OX;
+      let s = `<g transform="translate(${shift} 0)"><line class="ax" x1="${OX - 30}" y1="${OY}" x2="${OX + 150}" y2="${OY}"/>`;
+      s += tip(LA, 0, 'a') + tip(lb * Math.cos(t), lb * Math.sin(t), 'b') + '</g>';
+      $('ang').innerHTML = s;
+      $('angr').textContent = deg + '°';
+      $('lenr').textContent = lb + ' (the other is 3)';
+      $('a-dot').textContent = fmt(LA * lb * Math.cos(t));
+      $('a-cos').textContent = fmt(Math.cos(t));
+    }
+    $('angs').addEventListener('input', draw);
+    $('lens').addEventListener('input', draw);
+    draw();
+  })();
+})();
+</script>
+</body></html>

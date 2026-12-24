@@ -202,7 +202,7 @@
   <section>
     <h2>When big runs go wrong</h2>
     <p>A run with hundreds of billions of weights takes weeks on thousands of chips, and it doesn’t always go smoothly. The classic failure is a <strong>loss spike</strong>: the loss, falling nicely for days, suddenly jumps. Sometimes it comes back down by itself; sometimes it keeps climbing until the numbers overflow (<strong>divergence</strong>, often shown as the loss turning into NaN, “not a number”).</p>
-    <p>The causes are only partly understood, but Lesson 5 gives you the main suspect: some direction has grown sharper than $2/\eta$ allows, and the zigzag runs away. A batch of odd data can trigger it, and so can Adam, when a weight whose slopes were tiny for a long time suddenly gets a big one (small $v$, big $m/\sqrt{v}$).</p>
+    <p>The causes are only partly understood, but Lesson 5 gives you the main suspect. Remember the direction of travel: during training, sharpness <em>climbs</em> until it reaches the speed limit $2/\eta$ and then hovers there (the edge of stability). Living right at the limit is fine until some direction overshoots it, and then the zigzag runs away. A batch of odd data can trigger it, and so can Adam, when a weight whose slopes were tiny for a long time suddenly gets a big one (small $v$, big $m/\sqrt{v}$).</p>
     <p>The standard defences:</p>
     <ul>
       <li><strong>Gradient clipping</strong>: measure the length of the whole gradient (all slopes together, by Pythagoras); if it’s over a threshold, scale every slope down by the same factor so the length equals the threshold. Direction kept, step size capped.</li>

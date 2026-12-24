@@ -206,11 +206,21 @@
   <section>
     <h2>Try it: a learning rate that steers</h2>
     <p>Here is the smallest network with two weights in a row: input 1, then $\hat y = w_2 \times (w_1 \times 1)$, target 1, and loss $\tfrac12(\hat y - 1)^2$ (the $\tfrac12$ just tidies the slopes).</p>
+    <p>The slopes, by the chain rule from Lesson 4. Call the error $e = \hat y - 1 = w_1 w_2 - 1$. The loss’s slope with respect to $\hat y$ is $e$ (the $\tfrac12$ cancels the 2 from squaring). Then multiply by what each weight multiplies: $$\frac{\partial L}{\partial w_1} = e \times w_2, \qquad \frac{\partial L}{\partial w_2} = e \times w_1$$ Each step moves both weights at once: $w_1 \leftarrow w_1 - \eta\, e\, w_2$ and $w_2 \leftarrow w_2 - \eta\, e\, w_1$.</p>
     <p>Any pair with $w_1 w_2 = 1$ is perfect: $(1, 1)$, $(2, 0.5)$, $(4, 0.25)$… That’s a whole curve of zero-loss points (green on the map), not one bottom. But they aren’t equally sharp. At a perfect point the sharpness is $w_1^2 + w_2^2$: lowest (2) at the balanced point $(1, 1)$, and higher the more lopsided the weights are.</p>
+    <details class="reveal"><summary>Where $w_1^2 + w_2^2$ comes from</summary>
+      <p>At a perfect point the error $e = w_1 w_2 - 1$ is 0. Nudge the weights by small amounts $d_1$ and $d_2$. The product becomes $(w_1 + d_1)(w_2 + d_2) = w_1 w_2 + w_2 d_1 + w_1 d_2 + d_1 d_2$, and the last term is tiny, so the error becomes about $e \approx w_2 d_1 + w_1 d_2$.</p>
+      <p>The loss is $\tfrac12 e^2 \approx \tfrac12 (w_2 d_1 + w_1 d_2)^2$. Two things follow:</p>
+      <ul>
+        <li>Nudge along the green curve and $w_2 d_1 + w_1 d_2 = 0$: the loss doesn’t change. That direction is flat.</li>
+        <li>The steepest nudge points along $(w_2, w_1)$. Take a step of length $t$ that way: $d_1 = t\,w_2/\sqrt{w_1^2+w_2^2}$ and $d_2 = t\,w_1/\sqrt{w_1^2+w_2^2}$. Then $w_2 d_1 + w_1 d_2 = t\sqrt{w_1^2 + w_2^2}$, so the loss is $\tfrac12 (w_1^2 + w_2^2)\, t^2$.</li>
+      </ul>
+      <p>A loss shaped like $\tfrac12 \times (\text{sharpness}) \times t^2$ has that number as its curvature, just as Lesson 3’s $(2w-6)^2 = 4(w-3)^2 = \tfrac12 \times 8 \times (w-3)^2$ had sharpness 8. So the sharpness here is $w_1^2 + w_2^2$.</p>
+    </details>
   </section>
 
   <div class="q" data-id="q8" data-type="num" data-answer="4.25" data-tol="0.01">
-    <p>What is the sharpness at the perfect point $w_1 = 2$, $w_2 = 0.5$?</p>
+    <p>Sharpness at a perfect point of $\hat y = w_2 w_1$ is $w_1^2 + w_2^2$. What is it at $w_1 = 2$, $w_2 = 0.5$?</p>
     <div class="explain">
       <p>$w_1^2 + w_2^2 = 2^2 + 0.5^2 = 4 + 0.25 = 4.25$.</p>
       <p>So a run can only settle there if $\eta &lt; 2/4.25 \approx 0.47$.</p>

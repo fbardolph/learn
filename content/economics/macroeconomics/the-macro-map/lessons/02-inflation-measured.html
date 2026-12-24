@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Inflation, measured</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: .25rem 0; }
+  .dial { border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+  .dial > .k { font: 600 .72rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .dial > .v { font: 650 1.5rem/1.15 var(--serif); font-variant-numeric: tabular-nums; }
+  .dial > .s { font: .85rem/1.4 var(--sans); color: var(--muted); }
+  .basket { display: flex; flex-direction: column; gap: .6rem; }
+  .basket .w { color: var(--ink); font-weight: 600; }
+  .total { font: 650 1.6rem/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+  .total > small { font: 500 .85rem var(--sans); color: var(--muted); margin-left: .3rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; }
+  .row .kit-btn { min-height: 44px; flex: 1 1 8rem; text-align: center; }
+  .plot { width: 100%; height: auto; display: block; }
+  .plot .ax { stroke: var(--line); stroke-width: 1; }
+  .plot .bar { fill: var(--accent); opacity: .8; }
+  .plot .bar.neg { fill: var(--bad); }
+  .plot .bar.old { fill: var(--muted); opacity: .45; }
+  .plot text { fill: var(--muted); font: 10px var(--sans); }
+  .msg { font: .9rem var(--sans); margin: 0; min-height: 1.4em; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">Macroeconomics · The macro map · Lesson 2</p>
+    <h1>Inflation, measured</h1>
+    <p class="lede">In November, consumer prices fell for the month, yet inflation was 3.7%. You’ll see why both are true, and how to read an inflation report.</p>
+  </header>
+
+  <section>
+    <h2>Where things stand (23 December 2026)</h2>
+    <p>The latest US consumer price report, for November, came out on 10 December. Its numbers seem to contradict each other:</p>
+    <div class="dials">
+      <div class="dial"><span class="k">Prices, one month</span><span class="v">−0.1%</span><span class="s">All items, October to November (seasonally adjusted). Prices <em>fell</em>.</span></div>
+      <div class="dial"><span class="k">Prices, one year</span><span class="v">3.7%</span><span class="s">All items, November 2026 versus November 2025. Unchanged from October’s rate.</span></div>
+      <div class="dial"><span class="k">Gasoline</span><span class="v">−8.6%</span><span class="s">In November alone. Yet still 22.2% above a year earlier.</span></div>
+      <div class="dial"><span class="k">Core</span><span class="v">2.9%</span><span class="s">Everything except food and energy, over the year. Up 0.2% in November.</span></div>
+    </div>
+    <p>A falling price level and 3.7% inflation in the same report. By the end of this lesson you’ll be able to explain that sentence to someone else.</p>
+  </section>
+
+  <section>
+    <h2>What CPI is: a shopping basket</h2>
+    <p>The <strong>Consumer Price Index (CPI)</strong> is the price of a fixed basket of what a typical urban household buys: rent, groceries, gasoline, car insurance, haircuts, airfares, and so on. The Bureau of Labor Statistics collects tens of thousands of prices every month and tracks what that basket costs.</p>
+    <p>Each item counts in proportion to how much households spend on it, its <strong>weight</strong>. Housing is the giant: the shelter category (rent, plus an estimate of what owners would pay to rent their own homes) is about a third of the basket. Energy is a much smaller slice, but its prices swing the hardest.</p>
+    <p>The inflation rate is just the percentage change in the basket’s cost. So it’s a <em>weighted average</em> of every item’s price change.</p>
+  </section>
+
+  <section>
+    <h2>Try it: build your own CPI</h2>
+    <p>A made-up basket with round weights, roughly the shape of the real one. Set how much each category’s prices rose over a year and watch the overall rate.</p>
+    <div class="widget basket">
+      <label><span>Shelter, weight <span class="w">35%</span>: <span class="readout" id="r0"></span></span><input type="range" id="s0" min="-10" max="40" step="0.5" value="3" aria-label="shelter price change"></label>
+      <label><span>Food, weight <span class="w">14%</span>: <span class="readout" id="r1"></span></span><input type="range" id="s1" min="-10" max="40" step="0.5" value="3" aria-label="food price change"></label>
+      <label><span>Energy, weight <span class="w">7%</span>: <span class="readout" id="r2"></span></span><input type="range" id="s2" min="-10" max="40" step="0.5" value="3" aria-label="energy price change"></label>
+      <label><span>Everything else, weight <span class="w">44%</span>: <span class="readout" id="r3"></span></span><input type="range" id="s3" min="-10" max="40" step="0.5" value="3" aria-label="other price change"></label>
+      <div class="row">
+        <button type="button" class="kit-btn" id="calm">Calm year</button>
+        <button type="button" class="kit-btn" id="shock">Oil shock</button>
+      </div>
+      <div><div class="total"><span id="head"></span><small>headline</small></div>
+      <div class="total"><span id="core"></span><small>core (no food or energy)</small></div></div>
+    </div>
+    <p>Press “Oil shock”: energy up 40%, everything else up 2.5%. Headline jumps to about 5% while core doesn’t move. A small slice with a huge change can drag the whole average.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="5.125" data-tol="0.05">
+    <p>A basket: energy weighs 7% and rose 40%; everything else weighs 93% and rose 2.5%. What is overall (headline) inflation, in percent?</p>
+    <div class="explain">
+      <p>Weighted average: $0.07 \times 40 + 0.93 \times 2.5$.</p>
+      <p>$0.07 \times 40 = 2.8$ and $0.93 \times 2.5 = 2.325$.</p>
+      <p>$2.8 + 2.325 = 5.125$, so about 5.1%. Energy is only 7% of the basket but supplies more than half the inflation.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Headline and core</h2>
+    <p><strong>Headline inflation</strong> is the whole basket. <strong>Core inflation</strong> leaves out food and energy. Not because they don’t matter (they matter enormously to households) but because their prices jump around for reasons that often reverse: a hurricane, a harvest, a war near an oil route.</p>
+    <p>Central banks watch core to answer one question: is a price shock <em>spreading</em>? Oil going up is a shock. Airfares, delivery charges and restaurant prices rising months later, because fuel costs fed into them, is the shock spreading. That second stage shows up in core.</p>
+    <p>There’s a second US gauge, the <strong>PCE price index</strong> (personal consumption expenditures), from a different agency. It covers a broader range of spending, including what’s paid on people’s behalf like employer health insurance, and gives housing less weight. The Fed’s 2% target is defined in PCE. Its latest reading, for October, was 3.8% headline and 3.3% core; the November figures are due out today.</p>
+  </section>
+
+  <div class="q" data-id="q2" data-type="mcq">
+    <p>Oil jumps in March. Which pattern in later CPI reports would most worry a central bank?</p>
+    <button>Headline jumps in March, then falls back as oil stabilizes</button>
+    <button data-correct>Core keeps climbing for months after oil prices stabilize</button>
+    <button>Gasoline prices swing up and down from month to month</button>
+    <button>Food prices rise briefly after the jump in diesel costs</button>
+    <div class="explain">A one-time jump in energy that fades is painful but self-limiting. Core rising month after month means fuel costs (and perhaps wage demands) are feeding into everything else, which is much harder to reverse. In 2026, core went from 2.5% in February to 2.9%: the slow creep the Fed responded to.</div>
+  </div>
+
+  <section>
+    <h2>Monthly versus yearly</h2>
+    <p>Every report gives two kinds of number. The <strong>monthly</strong> rate compares this month with last month. The <strong>yearly</strong> (12-month) rate compares this month with the same month a year ago, so it is the last twelve monthly changes compounded together.</p>
+    <p>That solves the puzzle. November’s −0.1% is one month. The 3.7% is the whole year, and that year includes the spring and summer months when gasoline was surging. One cheap month barely dents a year of increases.</p>
+    <p>To compare a single month with a yearly rate, analysts <strong>annualize</strong> it: what would happen if that month’s pace lasted twelve months? Raise the monthly growth factor to the 12th power. Core rose 0.3% in each of August, September and October: $1.003^{12} \approx 1.037$, a 3.7% pace. November’s 0.2% is a slower pace, which is why the report was read as mildly encouraging.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="2.4" data-tol="0.1">
+    <p>Core CPI rose 0.2% in November 2026. Annualize it: compute $1.002^{12}$ and give the yearly pace, in percent.</p>
+    <div class="explain">
+      <p>Square repeatedly: $1.002^2 = 1.004004$. Then $1.004004^2 \approx 1.008024$ (that’s the 4th power). Then $1.008024^2 \approx 1.016112$ (the 8th power).</p>
+      <p>The 12th power is the 8th times the 4th: $1.016112 \times 1.008024 \approx 1.02427$.</p>
+      <p>About 2.4% a year. Quick shortcut: $12 \times 0.2 = 2.4$; compounding adds only a hair at rates this small.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q4" data-type="mcq">
+    <p>November 2026 CPI: prices fell 0.1% for the month, yet the 12-month rate stayed at 3.7%. Why doesn’t one falling month bring the yearly rate down much?</p>
+    <button>The yearly rate uses core prices, which rose 0.2% that month</button>
+    <button>Seasonal adjustment cancels out any single month’s price fall</button>
+    <button data-correct>The yearly rate adds up twelve months, mostly of rising prices</button>
+    <button>The monthly figure is an estimate that gets revised away later</button>
+    <div class="explain">The 12-month rate compounds the last twelve monthly changes. Swapping one month in and one out changes it only by the difference between them. November 2025’s change dropped out and November 2026’s −0.1% came in; the other eleven months, including the oil-driven spring, still count.</div>
+  </div>
+
+  <section>
+    <h2>Base effects: the month that drops out</h2>
+    <p>Because the yearly rate is a rolling twelve-month window, it can move even when <em>this</em> month is ordinary. Each new report adds a month at the front and drops the one from a year ago off the back. If the month dropping off was unusual, the yearly rate jumps. That’s a <strong>base effect</strong>.</p>
+    <p>Below: twelve made-up monthly changes, with one big oil-driven month at the start. Step forward: each new month is an ordinary 0.2%. Watch what happens when the spike falls out of the window.</p>
+    <div class="widget">
+      <svg class="plot" id="win" viewBox="0 0 320 130" role="img" aria-label="Twelve monthly price changes in a rolling window"></svg>
+      <div class="total"><span id="yy"></span><small>12-month rate</small></div>
+      <div class="row">
+        <button type="button" class="kit-btn" id="next">Next month</button>
+        <button type="button" class="kit-btn" id="reset">Start over</button>
+      </div>
+      <p class="msg" id="winmsg"></p>
+    </div>
+    <p>Base effects are in this month’s real data too. In autumn 2025 a federal government shutdown disrupted price collection, and November 2025’s readings came out unusually low. Measuring against that low base flatters the 12-month comparison upward: part of the rise in core’s yearly rate to 2.9% reflects the odd base rather than new price pressure.</p>
+  </section>
+
+  <div class="q" data-id="q5" data-type="mcq">
+    <p>Prices rise a steady 0.2% every month this year. Last year’s same month had a 1.5% oil spike. When that month drops out of the 12-month window, what happens to the yearly rate?</p>
+    <button>It rises, because the window now has one more month in it</button>
+    <button data-correct>It falls sharply, though this month’s prices are ordinary</button>
+    <button>It stays put, since this month’s change is just a normal 0.2%</button>
+    <button>It falls slightly, because seasonal adjustment smooths it</button>
+    <div class="explain">The yearly rate loses a 1.5% month and gains a 0.2% month, so it drops by about 1.3 percentage points with nothing new happening. That’s a base effect. Headlines like “inflation plunges” sometimes describe exactly this, so it’s worth checking what happened a year earlier.</div>
+  </div>
+
+  <section>
+    <h2>Why oil hits headline first</h2>
+    <p>Gasoline is one of the fastest-moving prices in the basket. Pump prices follow crude oil within weeks, and CPI counts them directly. So an oil shock lands in headline inflation almost at once.</p>
+    <p>The indirect effects are slower: trucking and shipping costs, airfares, plastics, fertilizer, then menu prices and services. They seep into core over months. On the way down it works the same way. November’s 8.6% gasoline drop pulled headline below zero for the month, while core, still digesting earlier costs, rose 0.2% and shelter 0.4%.</p>
+  </section>
+
+  <div class="q" data-id="q6" data-type="num" data-answer="33.7" data-tol="0.3">
+    <p>November 2026: gasoline fell 8.6% in the month and ended 22.2% above November 2025. Take November 2025 = 100, so November 2026 = 122.2. How far above November 2025’s level was gasoline in October 2026, in percent? (October’s level × 0.914 = 122.2.)</p>
+    <div class="explain">
+      <p>A fall of 8.6% leaves $1 - 0.086 = 0.914$ of the price. So October’s level times 0.914 equals 122.2.</p>
+      <p>October’s level $= 122.2 \div 0.914 \approx 133.7$.</p>
+      <p>Against the base of 100 that’s about 33.7% up. One big monthly fall still left gasoline far above a year earlier, which is why the yearly headline rate hardly budged.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q7" data-type="mcq">
+    <p>Why does the Fed watch core inflation (excluding food and energy) so closely, when households pay for food and energy too?</p>
+    <button>Core is the measure in which the Fed’s 2% target is set</button>
+    <button>Food and energy prices are too hard for the agency to collect</button>
+    <button data-correct>Core shows whether a price shock is spreading to everything</button>
+    <button>Core covers a larger share of spending than headline does</button>
+    <div class="explain">Food and energy swing on weather, harvests and wars, and often reverse. Core filters that noise and shows the underlying trend, especially whether a shock is feeding into other prices. (The target is defined in headline PCE, not core; and core is a <em>subset</em> of the basket, so it can’t cover more.)</div>
+  </div>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="0.97" data-tol="0.03">
+    <p>Energy prices rose 13.9% over the year to November 2026. If energy is 7% of the basket, how many percentage points did it add to the 3.7% headline rate?</p>
+    <div class="explain">
+      <p>Contribution = weight × change $= 0.07 \times 13.9 \approx 0.97$ percentage points.</p>
+      <p>So roughly one point of the 3.7% came from energy alone. Take it out and you’re near 2.7%.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q9" data-type="text" data-answer="base effect|a base effect|base effects">
+    <p>The 12-month inflation rate drops sharply one month, though this month’s prices rose normally, because an unusual month from a year ago left the window. What is this called? (two words)</p>
+    <div class="explain">A <strong>base effect</strong>: the yearly rate compares with a year-ago base, so an odd month a year back moves today’s figure.</div>
+  </div>
+
+  <div class="q" data-id="q10" data-type="self">
+    <p>In your own words: how can prices fall 0.1% in November 2026 while the inflation rate is 3.7%?</p>
+    <div class="explain">The −0.1% is the change from October to November only, driven by an 8.6% fall in gasoline. The 3.7% compares November 2026 with November 2025, so it compounds all twelve monthly changes, including the spring and summer when oil was surging. One month of slightly falling prices barely dents a year of increases; prices are still 3.7% higher than a year ago.</div>
+  </div>
+
+  <aside class="note"><p><strong>Sources:</strong> Bureau of Labor Statistics, <a href="https://www.bls.gov/news.release/cpi.nr0.htm">Consumer Price Index, November 2026</a>, released 10 December 2026 (all-items −0.1% monthly, 3.7% yearly; gasoline −8.6% monthly, +22.2% yearly; energy +13.9%; food +3.4%; core +0.2% monthly, 2.9% yearly; shelter +0.4% monthly), with coverage of the release in <a href="https://www.housingwire.com/articles/november-cpi-gasoline-shelter/">HousingWire</a>. Core’s 0.3% months and the low November 2025 base: same coverage and the BLS release. PCE: Bureau of Economic Analysis, Personal Income and Outlays, October 2026, released 25 November 2026 (3.8% headline, 3.3% core), and <a href="https://stockanalysis.com/news/us-pce-inflation-october-2026/">reporting</a> that day. The basket weights in the interactive and in questions are round illustrative numbers, except shelter’s “about a third”.</p></aside>
+</main>
+<script>
+(function () {
+  const W = [35, 14, 7, 44];
+  const s = W.map((_, i) => document.getElementById('s' + i));
+  const r = W.map((_, i) => document.getElementById('r' + i));
+  const fmt = v => (v > 0 ? '+' : '') + v.toFixed(1) + '%';
+  function upd() {
+    const v = s.map(e => +e.value);
+    v.forEach((x, i) => r[i].textContent = fmt(x));
+    const head = v.reduce((a, x, i) => a + x * W[i], 0) / 100;
+    const core = (v[0] * W[0] + v[3] * W[3]) / (W[0] + W[3]);
+    document.getElementById('head').textContent = head.toFixed(1) + '%';
+    document.getElementById('core').textContent = core.toFixed(1) + '%';
+  }
+  function set(vals) { vals.forEach((x, i) => s[i].value = x); upd(); }
+  s.forEach(e => e.addEventListener('input', upd));
+  document.getElementById('calm').onclick = () => set([3, 2.5, 1, 2]);
+  document.getElementById('shock').onclick = () => set([2.5, 2.5, 40, 2.5]);
+  upd();
+
+  // rolling window
+  const START = [1.5, 0.2, 0.3, 0.2, 0.2, 0.3, 0.2, 0.2, 0.2, 0.3, 0.2, 0.2];
+  let months, step;
+  const svg = document.getElementById('win');
+  const NS = 'http://www.w3.org/2000/svg';
+  function el(tag, a) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; }
+  function draw() {
+    svg.innerHTML = '';
+    const base = 100, sc = 50, bw = 320 / 12;
+    svg.appendChild(el('line', { x1: 0, x2: 320, y1: base, y2: base, class: 'ax' }));
+    months.forEach((m, i) => {
+      const h = Math.abs(m) * sc;
+      svg.appendChild(el('rect', { x: i * bw + 3, width: bw - 6, y: m >= 0 ? base - h : base, height: Math.max(h, 1), class: 'bar' + (m < 0 ? ' neg' : '') + (i === 0 ? ' old' : '') }));
+      const t = el('text', { x: i * bw + bw / 2, y: m >= 0 ? base - h - 4 : base + h + 11, 'text-anchor': 'middle' });
+      t.textContent = m.toFixed(1);
+      svg.appendChild(t);
+    });
+    const lab = el('text', { x: 2, y: 124 }); lab.textContent = '← oldest month (drops off next)';
+    svg.appendChild(lab);
+    const lab2 = el('text', { x: 318, y: 124, 'text-anchor': 'end' }); lab2.textContent = 'newest →';
+    svg.appendChild(lab2);
+    const yy = (months.reduce((a, m) => a * (1 + m / 100), 1) - 1) * 100;
+    document.getElementById('yy').textContent = yy.toFixed(1) + '%';
+  }
+  function reset() { months = START.slice(); step = 0; document.getElementById('winmsg').textContent = 'The spike is the oldest month in the window.'; draw(); }
+  document.getElementById('next').onclick = () => {
+    const dropped = months.shift();
+    months.push(0.2); step++;
+    document.getElementById('winmsg').textContent = dropped >= 1
+      ? 'The 1.5% spike just dropped out. This month was an ordinary 0.2%, but the yearly rate fell by about 1.3 points: a base effect.'
+      : 'An ordinary month in, an ordinary month out: the yearly rate barely moves.';
+    draw();
+  };
+  document.getElementById('reset').onclick = reset;
+  reset();
+})();
+</script>
+<script src="../../../../../kit/public.js"></script>
+</body></html>

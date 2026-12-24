@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The five dials</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; margin: .25rem 0; }
+  .dial { border: 1px solid var(--line); border-radius: 12px; padding: .7rem .8rem; display: flex; flex-direction: column; gap: .2rem; min-width: 0; }
+  .dial > .k { font: 600 .72rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .dial > .v { font: 650 1.5rem/1.15 var(--serif); font-variant-numeric: tabular-nums; }
+  .dial > .s { font: .85rem/1.4 var(--sans); color: var(--muted); }
+  .loop { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .35rem; }
+  .loop > li { display: grid; grid-template-columns: 1.6rem 1fr; gap: .4rem; align-items: start; }
+  .loop > li > .arr { color: var(--accent); font-weight: 700; text-align: center; }
+  .asof { font: .8rem var(--sans); color: var(--muted); margin: 0; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">Macroeconomics · The macro map · Lesson 1</p>
+    <h1>The five dials</h1>
+    <p class="lede">Five numbers explain most economic news. Learn what each one measures, how they push on each other, and how one shock in 2026 moved all five.</p>
+  </header>
+
+  <section>
+    <h2>Five numbers</h2>
+    <p>When a headline says “the economy,” it almost always means one of five things. Here they are with the latest US readings (as of 23 December 2026).</p>
+    <div class="dials">
+      <div class="dial"><span class="k">Growth</span><span class="v">4.3%</span><span class="s">Real GDP, July–September, at an annual rate. How fast the total output of goods and services is growing, after stripping out price rises.</span></div>
+      <div class="dial"><span class="k">Jobs</span><span class="v">4.0%</span><span class="s">Unemployment rate, November. The share of people looking for work who can’t find it.</span></div>
+      <div class="dial"><span class="k">Inflation</span><span class="v">3.7%</span><span class="s">Consumer prices, November versus a year earlier. The Fed aims for 2%.</span></div>
+      <div class="dial"><span class="k">Interest rates</span><span class="v">4–4.25%</span><span class="s">The Fed’s target for overnight lending between banks, raised on 9 December. Long-term rates are set by markets: the 10-year Treasury yield is near 4.9%.</span></div>
+      <div class="dial"><span class="k">Currency</span><span class="v">¥161</span><span class="s">Yen per US dollar, 18 December. How much the dollar buys abroad; a higher number means a stronger dollar against the yen.</span></div>
+    </div>
+    <p>One detail on growth: GDP is reported quarterly but quoted as an <strong>annualized</strong> rate, the pace if that quarter’s growth carried on for a year. The economy actually grew 1.1% from the second quarter to the third; compounded over four quarters, that’s about 4.3%.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="mcq">
+    <p>Of the five dials (growth, jobs, inflation, interest rates, currency), which number does the Federal Reserve set directly?</p>
+    <button>The 10-year Treasury yield that sets mortgage rates</button>
+    <button data-correct>The overnight rate banks charge each other</button>
+    <button>The yearly inflation rate on consumer prices</button>
+    <button>The exchange rate between the dollar and yen</button>
+    <div class="explain">The Fed sets one short-term rate, the <strong>federal funds rate</strong>, for overnight loans between banks. Everything else on the board responds to it, but markets set those numbers. Long-term yields depend on what investors expect the Fed to do for years, plus a cushion for risk. That’s Lesson 4.</div>
+  </div>
+
+  <section>
+    <h2>How they push on each other</h2>
+    <p>The dials are linked. The most important link runs through the central bank. When inflation runs too hot, the Fed raises its rate, and the effects travel outward:</p>
+    <ul class="loop">
+      <li><span class="arr">1</span><span>Borrowing gets more expensive: credit cards, car loans, business loans, and (through markets) mortgages.</span></li>
+      <li><span class="arr">2</span><span>People and companies borrow and spend less, so <strong>growth</strong> slows.</span></li>
+      <li><span class="arr">3</span><span>Firms hire less, so the <strong>jobs</strong> market cools.</span></li>
+      <li><span class="arr">4</span><span>With less demand, sellers can’t raise prices as easily, so <strong>inflation</strong> eases.</span></li>
+      <li><span class="arr">+</span><span>Meanwhile, higher US rates make dollar savings more attractive to investors worldwide, which tends to strengthen the <strong>currency</strong>. A stronger dollar makes imports cheaper, which also pulls inflation down.</span></li>
+    </ul>
+    <p>Cutting rates runs the same chain in reverse. The catch is timing: rate changes take many months to work through, so the Fed is always steering by where it thinks the economy is heading.</p>
+    <p>One more idea to keep. What matters for borrowers isn’t the interest rate alone but the rate <em>minus</em> inflation, called the <strong>real interest rate</strong>. Borrowing at 4% when prices rise 4% a year costs you nothing in real terms; the dollars you repay are worth less.</p>
+  </section>
+
+  <section>
+    <h2>Follow the shock: 2026</h2>
+    <p>This year is a clean example of one shock moving all five dials. Tap through.</p>
+    <div class="widget">
+      <ol class="steps" data-steps>
+        <li><div><p><strong>February: a calm board.</strong> Inflation had fallen to 2.4% and looked headed for the Fed’s 2% target. The Fed’s rate sat at 3.5–3.75%, and markets expected cuts during 2026.</p></div></li>
+        <li><div><p><strong>The shock.</strong> War with Iran and fighting around the Strait of Hormuz, a key route for oil tankers, sent crude oil up about 50%, above $\$105$ a barrel by September. US gasoline averaged $\$4.36$ a gallon, about $\$1.30$ more than before the war.</p></div></li>
+        <li><div><p><strong>Inflation jumps.</strong> Consumer-price inflation went from 2.4% in February to 4.2% in May. “Core” inflation, which leaves out food and energy, rose far less: 2.5% to 2.9%. The fire was mostly in energy, but it was spreading.</p></div></li>
+        <li><div><p><strong>The Fed reverses.</strong> Instead of cutting, it raised its rate on 16 September, the first increase since 2023, and again on 9 December, to 4–4.25%. Fed Chair Kevin Warsh said inflation “is too high and has been for too long.”</p></div></li>
+        <li><div><p><strong>Long rates climb.</strong> The 10-year Treasury yield rose about 0.75 percentage points over the year, to around 4.9%. Investors now expected higher short rates for longer, and wanted extra compensation for inflation risk and heavy government borrowing.</p></div></li>
+        <li><div><p><strong>The currency.</strong> The dollar bought about 161 yen in December, even after the Bank of Japan raised its own rate to 1.5%, a 31-year high. A US rate around 4% still paid far more than Japan’s 1.5%, so money kept favoring dollars.</p></div></li>
+        <li><div><p><strong>Growth and jobs pull apart.</strong> Output grew fast, 4.3% annualized in the third quarter, powered by consumer spending and the AI investment boom. Hiring didn’t follow: employers cut 6,000 jobs in November, though unemployment dipped to 4.0%.</p></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <div class="q" data-id="q2" data-type="mcq">
+    <p>From February to May 2026, headline inflation rose from 2.4% to 4.2%, while core inflation (excluding food and energy) rose only from 2.5% to 2.9%. What does the gap tell you?</p>
+    <button data-correct>Most of the jump came from energy, which core leaves out</button>
+    <button>Core is calculated wrongly when energy prices are rising</button>
+    <button>Food prices fell sharply, dragging core inflation down</button>
+    <button>The Fed’s rate rises were already pulling core down</button>
+    <div class="explain">Core strips out food and energy precisely because they swing so much. When headline races ahead of core, the swing items are driving it: here, oil and gasoline. Central banks watch core to judge whether a shock is spreading into everything else. Core creeping up from 2.5% to 2.9% was the warning sign that it was. (The Fed’s rate rises hadn’t started yet; the first came in September.)</div>
+  </div>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="0.425" data-tol="0.06">
+    <p>Real interest rate = interest rate − inflation. Use the midpoint of the Fed’s new range (4–4.25%, so 4.125%) and November inflation of 3.7%. What is the real Fed rate, in percent?</p>
+    <div class="explain">
+      <p>$4.125 - 3.7 = 0.425$, so about 0.4%.</p>
+      <p>Compare February: a 3.5–3.75% range (midpoint 3.625%) with 2.4% inflation gave a real rate of about 1.2%. The inflation surge quietly <em>cut</em> the real rate even though the Fed hadn’t moved. That’s a big part of why it raised rates: to stop policy from loosening by accident.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q4" data-type="mcq">
+    <p>In December 2026 the Bank of Japan raised its rate to 1.5%, a 31-year high, yet the dollar still bought about 161 yen. The Fed’s rate is 4–4.25%. Why did the yen stay weak?</p>
+    <button>Japan’s higher rate makes its exports too expensive to sell</button>
+    <button>Investors expect Japan to cut its rate again early next year</button>
+    <button data-correct>Dollar savings still pay far more, so money keeps favoring them</button>
+    <button>Japan’s inflation is now higher than inflation in the US</button>
+    <div class="explain">What moves a currency is the <em>gap</em> between countries’ rates, not one country’s rate alone. Even after the hike, holding dollars paid roughly 2.5–2.75 percentage points more than holding yen, and the Fed raised rates in December too. Lesson 5 shows how that gap drives currency flows, including the “carry trade.”</div>
+  </div>
+
+  <div class="q" data-id="q5" data-type="mcq">
+    <p>November 2026: employers cut 6,000 jobs, yet the unemployment rate fell from 4.1% to 4.0%. How can both be true?</p>
+    <button>The job cuts were all part-time, which don’t count</button>
+    <button data-correct>Fewer people were looking for work, shrinking the labor force</button>
+    <button>Government hiring rose and offset the private job cuts</button>
+    <button>The two numbers come from the same survey of employers</button>
+    <div class="explain">The unemployment rate counts only people <em>looking</em> for work. In November the labor force shrank by about 178,000 as some people stopped searching, so the rate fell even with no new jobs. The two numbers also come from different surveys: job counts from employers, unemployment from households. That’s why economists read them together.</div>
+  </div>
+
+  <section>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q6" data-type="mcq">
+    <p>Inflation jumps while the Fed’s rate stays put. What happens to the <em>real</em> interest rate (rate minus inflation)?</p>
+    <button>It rises, because higher inflation means higher rates</button>
+    <button data-correct>It falls, so policy loosens without the Fed acting</button>
+    <button>It stays the same, because the Fed hasn’t moved</button>
+    <button>It turns negative as soon as inflation passes 2%</button>
+    <div class="explain">Real rate = rate − inflation. Hold the rate fixed and raise inflation, and the real rate falls: borrowing gets cheaper in real terms, which stimulates spending just when you’d want the opposite. That’s why central banks often raise rates <em>after</em> inflation jumps, just to keep the real rate from slipping.</div>
+  </div>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="4.6" data-tol="0.1">
+    <p>A quarter’s growth is quoted at an annualized rate: the quarterly growth, compounded over four quarters. If the economy grows 1.13% in one quarter, what’s the annualized rate, in percent? (Compute $1.0113^4$.)</p>
+    <div class="explain">
+      <p>$1.0113^2 \approx 1.0227$, and $1.0227^2 \approx 1.0459$.</p>
+      <p>So about 4.6% annualized. Simply multiplying by four gives 4.5%; compounding adds a little. (The official third-quarter figure, 1.1% quarterly and 4.3% annualized, uses unrounded numbers.)</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q8" data-type="self">
+    <p>In your own words: trace how a jump in oil prices can end up raising mortgage rates.</p>
+    <div class="explain">Oil prices jump → gasoline and transport costs rise → inflation rises → the central bank raises (or stops cutting) its short-term rate to keep the real rate from falling and stop inflation spreading → investors expect higher short rates for longer, and want more compensation for inflation risk → long-term yields like the 10-year Treasury rise → mortgage rates, which track long yields, rise.</div>
+  </div>
+
+  <aside class="note"><p><strong>Sources:</strong> Inflation: Bureau of Labor Statistics, <a href="https://www.bls.gov/news.release/cpi.nr0.htm">CPI, November 2026</a> (released 10 December). Fed rate: <a href="https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm">FOMC statement</a>, 9 December 2026. Growth: Bureau of Economic Analysis, <a href="https://www.bea.gov/news/2026/gdp-second-estimate-and-corporate-profits-3rd-quarter-2026">GDP, third quarter 2026, second estimate</a>. Jobs: Bureau of Labor Statistics, Employment Situation, November 2026 (released 4 December). Yen and the Bank of Japan: <a href="https://www.boj.or.jp/en/mopo/mpmdeci/mpr_2026/k261218a.pdf">Bank of Japan decision</a>, 18 December 2026, and market reports that day. Oil, gasoline and the September hike: AP and NPR reporting, 16–17 September 2026. 10-year yield: Treasury market data, late November to mid-December 2026.</p></aside>
+</main>
+<script src="../../../../../kit/public.js"></script>
+</body></html>

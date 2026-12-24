@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tokenization</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .words { display: flex; flex-direction: column; gap: .45rem; }
+  .words > .w { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .words > .w > .n { font: 600 .85rem var(--mono); color: var(--muted); min-width: 2.4rem; }
+  .chips { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+  .chips > .tok { font: 600 1rem/1 var(--mono); padding: .4rem .45rem; border-radius: 6px; background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink); }
+  .chips > .tok.new { background: var(--accent); color: var(--panel); }
+  .chips > .tok.unk { background: transparent; border-style: dashed; border-color: var(--muted); }
+  .pairs { display: grid; grid-template-columns: 1fr 3rem; gap: .25rem .6rem; font: .95rem var(--mono); font-variant-numeric: tabular-nums; }
+  .pairs > .top { color: var(--accent); font-weight: 700; }
+  .merges { font: .85rem/1.5 var(--mono); color: var(--muted); margin: 0; min-height: 1.5em; overflow-wrap: anywhere; }
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+  .row .kit-btn { min-height: 44px; min-width: 88px; }
+  .row input[type=text] { font: 1rem var(--mono); min-height: 44px; padding: 0 .7rem; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); flex: 1; min-width: 8rem; }
+  .sub { font: 600 .75rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 0; }
+  .ids { font: 600 1.05rem var(--mono); display: flex; gap: .4rem; flex-wrap: wrap; }
+  .ids > span { padding: .35rem .5rem; border-radius: 6px; border: 1px solid var(--line); background: var(--paper); }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Tokens and embeddings · Lesson 1</p>
+    <h1>Tokenization</h1>
+    <p class="lede">Before a model reads a word, a tokenizer chops your text into pieces. You’ll build one by hand and see why it makes models bad at spelling.</p>
+  </header>
+
+  <section>
+    <h2>What does the model predict?</h2>
+    <p>In the Prediction leaf, a model guessed the next <em>something</em> by putting a softmax over a list of options. That list has to be fixed in advance: one output (one logit) per option. So what should the options be?</p>
+    <p><strong>Letters?</strong> The list is short, but a page becomes thousands of steps. Every step costs a full pass through the network, and the model has to hold more steps in mind to see a whole sentence.</p>
+    <p><strong>Whole words?</strong> Steps are fewer, but the list explodes: every plural, typo, name and new coinage needs its own slot, and any word not on the list can’t be read or written at all.</p>
+    <p>The answer is in between. A <strong>token</strong> is a chunk of text: often a whole common word, sometimes a piece of a rarer one, sometimes a single character. The fixed list of every token a model knows is its <strong>vocabulary</strong>, and the program that cuts text into tokens is the <strong>tokenizer</strong>.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="mcq">
+    <p>Why don’t language models use whole words as their tokens?</p>
+    <button>Words make each step slower than letters do</button>
+    <button data-correct>New or rare words would have no slot at all</button>
+    <button>Softmax can’t handle a list longer than 1,000</button>
+    <button>Words carry less meaning than letters carry</button>
+    <div class="explain">A word-level vocabulary needs a slot for every form of every word, and still fails on anything new: a name, a typo, “unvaxxed”. Subword tokens can spell out anything from smaller pieces while keeping common words as single, cheap steps.</div>
+  </div>
+
+  <section>
+    <h2>Byte-pair encoding: merge what’s common</h2>
+    <p>How do you choose the pieces? The most common method, <strong>byte-pair encoding (BPE)</strong>, learns them from a pile of text with one rule, repeated:</p>
+    <aside class="key"><p>Find the pair of neighbouring tokens that appears most often. Glue it into one new token. Repeat until the vocabulary is the size you want.</p></aside>
+    <p>Start with a tiny corpus: the word <em>low</em> 5 times, <em>lower</em> twice, <em>newest</em> 6 times and <em>widest</em> 3 times. At first every letter is its own token. Pairs only count inside a word.</p>
+  </section>
+
+  <div class="q" data-id="q2" data-type="num" data-answer="9" data-tol="0">
+    <p>Corpus: low ×5, lower ×2, newest ×6, widest ×3, split into letters. How many times does the pair “e s” (an e followed by an s) appear?</p>
+    <div class="explain">
+      <p><em>newest</em> contains “e s” once, and appears 6 times: 6.</p>
+      <p><em>widest</em> contains “e s” once, and appears 3 times: 3.</p>
+      <p><em>low</em> and <em>lower</em> have no “e s”. Total: $6 + 3 = 9$. (“s t” also scores 9; on a tie, the toy below takes the pair it saw first.)</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Try it: run BPE</h2>
+    <p>Tap <em>Merge</em> to glue the top pair. Watch the token count fall and the vocabulary grow.</p>
+    <div class="widget">
+      <div class="words" id="corpus"></div>
+      <p class="sub">Most common pairs</p>
+      <div class="pairs" id="pairs"></div>
+      <div class="stats">
+        <div><b id="st-tok">–</b><span>tokens in corpus</span></div>
+        <div><b id="st-voc">–</b><span>vocabulary size</span></div>
+        <div><b id="st-m">0</b><span>merges</span></div>
+      </div>
+      <p class="merges" id="merges"></p>
+      <div class="row">
+        <button type="button" class="kit-btn primary" id="merge">Merge top pair</button>
+        <button type="button" class="kit-btn" id="reset">Reset</button>
+      </div>
+    </div>
+    <p>Each merge trades a slightly longer vocabulary for shorter text. Real tokenizers run tens of thousands of merges over billions of words, so common words (“the”, “because”) end up as single tokens and rare ones stay in pieces.</p>
+  </section>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="4" data-tol="0">
+    <p>BPE on the corpus (low ×5, lower ×2, newest ×6, widest ×3) makes two merges: e + s → es, then es + t → est. How many tokens is <em>widest</em> now?</p>
+    <div class="explain">
+      <p>Start: w · i · d · e · s · t (6 tokens).</p>
+      <p>After e + s → es: w · i · d · es · t (5).</p>
+      <p>After es + t → est: w · i · d · est (4).</p>
+      <p>The ending “est” got its own token because <em>newest</em> and <em>widest</em> share it, 9 times in all.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Using the merges on new text</h2>
+    <p>Once learned, the merge list <em>is</em> the tokenizer. To cut up any word, split it into characters and replay the merges in the order they were learned. Run some merges above, then try words the corpus never contained.</p>
+    <div class="widget">
+      <div class="row">
+        <input type="text" id="tryw" value="lowest" aria-label="word to tokenize" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="row">
+        <button type="button" class="kit-btn" data-try="lowest">lowest</button>
+        <button type="button" class="kit-btn" data-try="newer">newer</button>
+        <button type="button" class="kit-btn" data-try="slowest">slowest</button>
+      </div>
+      <div class="chips" id="tryout" aria-live="polite"></div>
+      <p class="merges" id="trynote"></p>
+    </div>
+    <p>Dashed tokens are letters the toy never saw. Real tokenizers avoid that problem by starting from all 256 possible bytes rather than letters (GPT-2 did this), so any text at all, emoji included, can be spelled out.</p>
+  </section>
+
+  <div class="q" data-id="q4" data-type="mcq">
+    <p>A toy tokenizer learned these merges, in order: es, est, lo, low, ne, new, newest. How does it cut <em>lowest</em>?</p>
+    <button data-correct>low · est</button>
+    <button>lo · w · est</button>
+    <button>low · e · s · t</button>
+    <button>l · ow · est</button>
+    <div class="explain">
+      <p>Letters: l · o · w · e · s · t. Replay in order:</p>
+      <p>es → l · o · w · es · t. est → l · o · w · est. lo → lo · w · est. low → low · est. The rest (ne, new, newest) find nothing to merge.</p>
+      <p>The corpus never contained <em>lowest</em>, but the tokenizer handles it with two pieces it already knows.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Real tokens aren’t words</h2>
+    <p>Real vocabularies are big. GPT-2 (2019) had 50,257 tokens; GPT-4’s tokenizer has about 100,000, and newer ones around 200,000. A few habits you’ll notice in them:</p>
+    <ul>
+      <li>The space usually travels with the word that follows it, so “ cat” (with a space) and “cat” are different tokens. So are “Cat” and “CAT”.</li>
+      <li>Common English words are one token. Rare words, names and code split into chunks.</li>
+      <li>A rough rule of thumb for English: one token is about 4 characters, or about ¾ of a word. Many other languages need more tokens for the same sentence, because the tokenizer saw less of them.</li>
+    </ul>
+    <p>The vocabulary size is also the width of the model’s last layer: every step, it outputs one logit per token, and softmax turns those into probabilities for the next token.</p>
+  </section>
+
+  <div class="q" data-id="q5" data-type="num" data-answer="50257" data-tol="0">
+    <p>GPT-2’s vocabulary has 50,257 tokens. Its final layer outputs one logit per token before the softmax. How many logits does it output at each step?</p>
+    <div class="explain">One per vocabulary entry: 50,257. The softmax turns those 50,257 scores into a probability for every possible next token, and the model picks (or samples) one.</div>
+  </div>
+
+  <div class="q" data-id="q6" data-type="num" data-answer="2000" data-tol="20">
+    <p>Rule of thumb: one token ≈ ¾ of an English word. About how many tokens is a 1,500-word essay?</p>
+    <div class="explain">
+      <p>If each token is ¾ of a word, then words = tokens × ¾, so tokens = words ÷ ¾ = words × $\tfrac43$.</p>
+      <p>$1500 \times \tfrac43 = \tfrac{6000}{3} = 2000$ tokens.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Why “strawberry” is hard</h2>
+    <p>In 2024 a popular test caught chatbots insisting that “strawberry” has two r’s. It has three. Here’s why a model that writes fluent essays can fumble that.</p>
+    <p>The model never sees letters. A tokenizer typically cuts “strawberry” into a couple of chunks, something like <em>str · aw · berry</em> (the exact split depends on the tokenizer). Each chunk becomes an ID number, and that’s all the network receives:</p>
+    <div class="ids" aria-label="example token IDs"><span>[ 496</span><span>675</span><span>15717 ]</span></div>
+    <p class="merges">(Illustrative IDs: real ones differ between tokenizers.)</p>
+    <p>To count the r’s, the model has to know how each chunk is spelled, a fact it can only pick up indirectly, from the rare places in its training text where words get spelled out. The same blind spot makes it awkward at reversing words, counting characters and some arithmetic, where numbers get cut into odd chunks. Ask it to spell the word out letter by letter first and it usually gets the count right, because now each letter is its own token.</p>
+  </section>
+
+  <div class="q" data-id="q7" data-type="mcq">
+    <p>A model writes fluent English but miscounts the r’s in “strawberry”. What’s the main reason?</p>
+    <button>It forgets letters that it read early in the word</button>
+    <button>Its vocabulary has no token for the letter “r”</button>
+    <button data-correct>It receives a few chunk IDs, not the letters inside</button>
+    <button>Softmax rounds the count down to the nearest even</button>
+    <div class="explain">“strawberry” arrives as a couple of token IDs. Nothing in an ID says which letters it stands for; the model has to have learned each token’s spelling separately. Single letters, “r” included, are in the vocabulary; they’re just not how this word gets cut.</div>
+  </div>
+
+  <section>
+    <h2>Tokens are the meter</h2>
+    <p>Everything about using a model is counted in tokens. The <strong>context window</strong>, how much text a model can take in at once, is a token count. So is the bill: AI companies price their models per million tokens in and out. And each token generated is one full pass through the network, so long answers take longer.</p>
+  </section>
+
+  <div class="q" data-id="q8" data-type="num" data-answer="3" data-tol="0.01">
+    <p>A model costs $\$3$ per million input tokens. You send it a 2,000-token document 500 times. What does that cost, in dollars?</p>
+    <div class="explain">
+      <p>Tokens: $2000 \times 500 = 1{,}000{,}000$, one million.</p>
+      <p>Cost: $1 \text{ million} \times \$3 \text{ per million} = \$3$.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q9" data-type="mcq">
+    <p>A BPE tokenizer meets a word it never saw in training, “unboxable”. What happens?</p>
+    <button>It is dropped from the input as an unknown word</button>
+    <button data-correct>It is cut into smaller tokens the vocabulary has</button>
+    <button>It is added to the vocabulary as a new token</button>
+    <button>It is replaced by the nearest known whole word</button>
+    <div class="explain">BPE can always fall back to smaller pieces, down to single bytes. “unboxable” comes out as a few chunks, perhaps something like un · box · able. The vocabulary is fixed after training; nothing gets added on the fly.</div>
+  </div>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="20" data-tol="0">
+    <p>Corpus split into letters: hug ×10, pug ×5, hugs ×5. How many times does the pair “u g” appear?</p>
+    <div class="explain">
+      <p>Every word contains “u g” once. hug: 10, pug: 5, hugs: 5.</p>
+      <p>$10 + 5 + 5 = 20$. It beats “h u” ($10 + 5 = 15$), so BPE’s first merge is u + g → ug.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q11" data-type="text" data-answer="vocabulary|the vocabulary|vocab">
+    <p>One word: the fixed list of every token a model can read or output is called its …?</p>
+    <div class="explain">Its <strong>vocabulary</strong>: 50,257 tokens for GPT-2. The model outputs one logit for each entry at every step.</div>
+  </div>
+
+  <div class="q" data-id="q12" data-type="self">
+    <p>In your own words: why might asking a model to “spell it out letter by letter, then count” fix its r-count for “strawberry”?</p>
+    <div class="explain">Normally “strawberry” reaches the model as a couple of chunk IDs, and it has to recall what letters each chunk contains. When it first writes s-t-r-a-w-b-e-r-r-y, each letter becomes its own token in the text it’s reading, so counting r’s is just a matter of looking at tokens it can actually see.</div>
+  </div>
+</main>
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const CORPUS = [['low', 5], ['lower', 2], ['newest', 6], ['widest', 3]];
+  let words, merges, lastNew;
+
+  function reset() {
+    words = CORPUS.map(([w, n]) => ({ toks: w.split(''), n }));
+    merges = []; lastNew = null;
+    draw();
+  }
+  function countPairs() {
+    const m = new Map();
+    for (const w of words) for (let i = 0; i < w.toks.length - 1; i++) {
+      const k = w.toks[i] + '\u0000' + w.toks[i + 1];
+      m.set(k, (m.get(k) || 0) + w.n);
+    }
+    return [...m.entries()];
+  }
+  function topPair(pairs) {
+    let best = null;
+    for (const p of pairs) if (!best || p[1] > best[1]) best = p;
+    return best;
+  }
+  function applyMerge(toks, a, b) {
+    const out = [];
+    for (let i = 0; i < toks.length; i++) {
+      if (i < toks.length - 1 && toks[i] === a && toks[i + 1] === b) { out.push(a + b); i++; }
+      else out.push(toks[i]);
+    }
+    return out;
+  }
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const chips = (toks, isNew, isUnk) => toks.map((t) => `<span class="tok${isNew && isNew(t) ? ' new' : ''}${isUnk && isUnk(t) ? ' unk' : ''}">${esc(t)}</span>`).join('');
+
+  function draw() {
+    $('corpus').innerHTML = words.map((w) => `<div class="w"><span class="n">×${w.n}</span><span class="chips">${chips(w.toks, (t) => t === lastNew)}</span></div>`).join('');
+    const pairs = countPairs();
+    const top = topPair(pairs);
+    const sorted = pairs.slice().sort((x, y) => y[1] - x[1]).slice(0, 5);
+    $('pairs').innerHTML = sorted.length ? sorted.map((p) => {
+      const [a, b] = p[0].split('\u0000');
+      const cls = p === top ? ' class="top"' : '';
+      return `<span${cls}>${esc(a)} + ${esc(b)}</span><span${cls}>${p[1]}</span>`;
+    }).join('') : '<span>No pairs left: every word is one token.</span><span></span>';
+    $('st-tok').textContent = words.reduce((s, w) => s + w.toks.length * w.n, 0);
+    $('st-voc').textContent = 10 + merges.length;
+    $('st-m').textContent = merges.length;
+    $('merges').textContent = merges.length ? 'Merges: ' + merges.map(([a, b], i) => `${i + 1}. ${a}+${b}`).join('  ') : 'Merges: none yet. Starting vocabulary: d e i l n o r s t w';
+    $('merge').disabled = !top;
+    tryWord();
+  }
+  function merge() {
+    const top = topPair(countPairs());
+    if (!top) return;
+    const [a, b] = top[0].split('\u0000');
+    merges.push([a, b]); lastNew = a + b;
+    words.forEach((w) => { w.toks = applyMerge(w.toks, a, b); });
+    draw();
+    if (!countPairs().length) Study.event({ type: 'bpe-finished', merges: merges.length });
+  }
+  const BASE = new Set('deilnorstw'.split(''));
+  function tryWord() {
+    const w = ($('tryw').value || '').trim().toLowerCase().replace(/\s+/g, '').slice(0, 24);
+    let toks = w.split('').filter(Boolean);
+    for (const [a, b] of merges) toks = applyMerge(toks, a, b);
+    $('tryout').innerHTML = toks.length ? chips(toks, null, (t) => t.length === 1 && !BASE.has(t)) : '';
+    $('trynote').textContent = toks.length ? `${toks.length} token${toks.length === 1 ? '' : 's'} using ${merges.length} merge${merges.length === 1 ? '' : 's'}` : '';
+  }
+  $('merge').addEventListener('click', merge);
+  $('reset').addEventListener('click', reset);
+  $('tryw').addEventListener('input', tryWord);
+  document.querySelectorAll('[data-try]').forEach((b) => b.addEventListener('click', () => { $('tryw').value = b.dataset.try; tryWord(); }));
+  reset();
+})();
+</script>
+</body></html>
