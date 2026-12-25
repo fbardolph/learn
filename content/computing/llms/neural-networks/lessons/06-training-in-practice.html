@@ -75,13 +75,13 @@
     <h2>Batches: a cheap, noisy slope</h2>
     <p>The loss you train on is the average loss over the whole training set, so its slope is the average of every example’s slope. For an LLM that means trillions of tokens per step. Nobody waits for that.</p>
     <p>Instead each step takes a small random handful of examples, a <strong>batch</strong>, averages <em>their</em> slopes, and steps. It’s an opinion poll instead of a census: a slightly wrong slope, but millions of times cheaper, so you can take vastly more steps. Gradient descent on random batches is called <strong>stochastic gradient descent (SGD)</strong> (“stochastic” means random).</p>
-    <p>Below, every example in a dataset has its own slope for one weight. They’re all over the place, but they average to $2$ (green line). Each dot is one batch’s estimate. Red dots point the wrong way.</p>
+    <p>Below, every example in a dataset has its own slope for one weight. They’re all over the place, but they average to $2$ (green line). The slider sets the <strong>batch size</strong>: how many examples go into each batch. The button then draws 20 separate batches of that size, as if taking 20 training steps, and plots each one’s average slope as a dot. So the dots show how much the estimate jumps around from step to step. Red dots point the wrong way.</p>
     <div class="widget">
       <svg class="plot" id="poll" viewBox="0 0 320 110" role="img" aria-label="Batch estimates of the slope scattered around the true average"></svg>
       <label><span>batch size: <span class="readout" id="bsr"></span></span>
         <input type="range" id="bs" min="0" max="4" step="1" value="0" aria-label="batch size"></label>
       <div class="row">
-        <button type="button" class="kit-btn" id="draw">Draw 20 batches</button>
+        <button type="button" class="kit-btn" id="draw">Draw 20 batches of this size</button>
       </div>
       <div class="stats">
         <div><b id="spread"></b><span>spread</span></div>
