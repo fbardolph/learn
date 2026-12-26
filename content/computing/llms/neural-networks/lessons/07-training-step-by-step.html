@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training, step by step</title>
+<link rel="stylesheet" href="../../../../../kit/lesson.css">
+<style>
+  .stats { display: flex; gap: 1rem; flex-wrap: wrap; font-family: var(--sans); }
+  .stats > div { display: flex; flex-direction: column; }
+  .stats b { font: 650 1.4rem var(--serif); font-variant-numeric: tabular-nums; }
+  .stats > div > span { font-size: .8rem; color: var(--muted); }
+  .plot { width: 100%; height: auto; display: block; }
+  .plot .ax { stroke: var(--line); stroke-width: 1; }
+  .plot .curve { fill: none; stroke: var(--muted); stroke-width: 2.5; }
+  .plot .tan { stroke: var(--accent); stroke-width: 2; }
+  .plot .tgt { stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .plot .dot { fill: var(--accent); }
+  .plot .ring { fill: none; stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .plot .orig { stroke: var(--muted); stroke-width: 2.5; }
+  .plot .clip { stroke: var(--accent); stroke-width: 3.5; }
+  .plot .tip-o { fill: var(--muted); }
+  .plot .tip-c { fill: var(--accent); }
+  .plot .bar-plain { fill: var(--muted); }
+  .plot .bar-adam { fill: var(--accent); }
+  .plot .tick { stroke: var(--line); stroke-width: 1; }
+  .plot text { fill: var(--muted); font: 11px var(--sans); }
+  .steps { font: .95rem var(--mono); font-variant-numeric: tabular-nums; margin: 0; }
+  .steps > div { padding: .1rem 0; }
+  table.t { border-collapse: collapse; width: 100%; font: .9rem var(--sans); font-variant-numeric: tabular-nums; }
+  table.t th, table.t td { border-bottom: 1px solid var(--line); padding: .4rem .3rem; text-align: right; }
+  table.t th:first-child, table.t td:first-child { text-align: left; }
+</style>
+<link rel="icon" href="../../../../../kit/site-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../../../../kit/site-icon-180.png">
+<link rel="manifest" href="../../../../../manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Learning">
+<meta name="theme-color" content="#f5f6f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12151c" media="(prefers-color-scheme: dark)">
+</head><body>
+<main class="lesson">
+  <header>
+    <p class="eyebrow">How LLMs work · Neural networks and gradient descent · Lesson 7</p>
+    <h1>Training, step by step</h1>
+    <p class="lede">A slower second pass at four calculations from Lesson 6, each broken into small steps you can do every time without slipping.</p>
+  </header>
+
+  <section>
+    <h2>Why this lesson</h2>
+    <p>Lesson 6 moved fast. The ideas mostly landed; what slipped was the arithmetic underneath: the slope of a squared loss, dividing big numbers, which way Adam scales a step, and the clipping factor. Each gets one recipe here and a few reps.</p>
+  </section>
+
+  <section>
+    <h2>1. Squares: miss first, then square, then double</h2>
+    <p>The loss $L = (\hat y - y)^2$ is two steps: first the <strong>miss</strong> $\hat y - y$ (sign included), then square it. Its slope with respect to $\hat y$ is <em>twice the miss</em>: $\partial L/\partial \hat y = 2(\hat y - y)$.</p>
+    <p>Why twice? Nudge the miss from 3 to 3.01: the loss goes from $9$ to $9.0601$, up $0.0601$, which is about $6 \times 0.01$. The square grows at twice the thing being squared.</p>
+    <p>Drag the prediction. The target is $y = 2$ (green). The blue line is the slope at your point.</p>
+    <div class="widget">
+      <svg class="plot" id="sq" viewBox="0 0 320 160" role="img" aria-label="The loss curve (prediction minus 2) squared, with the slope drawn at the chosen prediction"></svg>
+      <label><span>prediction ŷ: <span class="readout" id="yr"></span></span>
+        <input type="range" id="yh" min="-4" max="6" step="0.5" value="-3" aria-label="prediction"></label>
+      <div class="steps" id="sqsteps"></div>
+    </div>
+    <p>When the prediction is below the target the miss is negative, so the slope is negative too: raising $\hat y$ lowers the loss. The loss itself is never negative, because squaring comes last.</p>
+  </section>
+
+  <div class="q" data-id="q1" data-type="num" data-answer="16" data-tol="0.001">
+    <p>$L = (\hat y - y)^2$. The network predicts $\hat y = -1$; the target is $y = 3$. What is the loss?</p>
+    <div class="explain">
+      <p>Miss: $\hat y - y = -1 - 3 = -4$.</p>
+      <p>Square: $(-4)^2 = (-4) \times (-4) = 16$. Negative times negative is positive.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q2" data-type="num" data-answer="-8" data-tol="0.001">
+    <p>$L = (\hat y - y)^2$ with $\hat y = -1$, $y = 3$. What is the slope $\partial L/\partial \hat y$?</p>
+    <div class="explain">
+      <p>Miss: $-1 - 3 = -4$.</p>
+      <p>Slope $= 2 \times \text{miss} = 2 \times (-4) = -8$.</p>
+      <p>The easy slip is $-4$ (forgetting the 2). Negative makes sense: the prediction is too low, so raising it lowers the loss.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q3" data-type="num" data-answer="16" data-tol="0.001">
+    <p>Backward pass: $\hat y = w_2 h$ with $w_2 = -2$, and $\partial L/\partial \hat y = -8$. What is $\partial L/\partial h$?</p>
+    <div class="explain">
+      <p>Passing back through a weight multiplies by that weight: $\partial L/\partial h = \partial L/\partial \hat y \times w_2$.</p>
+      <p>$-8 \times (-2) = 16$. The two minus signs cancel.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>2. The step: subtract, and watch the double minus</h2>
+    <p>Every gradient descent step is the same three lines. Write all three, every time:</p>
+    <ol>
+      <li>Slope at the current $w$.</li>
+      <li>Step $= \eta \times \text{slope}$.</li>
+      <li>$w_{\text{new}} = w - \text{step}$. If the step is negative, <em>minus a negative is plus</em>, and $w$ grows.</li>
+    </ol>
+    <p>Example: $L = (w - 4)^2$, slope $2w - 8$, $w = 1$, $\eta = 0.25$. Slope $2(1) - 8 = -6$. Step $0.25 \times (-6) = -1.5$. New $w = 1 - (-1.5) = 1 + 1.5 = 2.5$, closer to the bottom at 4.</p>
+  </section>
+
+  <div class="q" data-id="q4" data-type="num" data-answer="4.5" data-tol="0.001">
+    <p>$L(w) = (w - 6)^2$, slope $2w - 12$. Start at $w = 3$ with $\eta = 0.25$. What is $w$ after one step?</p>
+    <div class="explain">
+      <p>Slope at $w = 3$: $2(3) - 12 = 6 - 12 = -6$.</p>
+      <p>Step: $0.25 \times (-6) = -1.5$.</p>
+      <p>$w_{\text{new}} = 3 - (-1.5) = 3 + 1.5 = 4.5$. It moves right, toward the bottom at 6.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>3. Big divisions: cancel zeros, then check</h2>
+    <p>Steps per epoch and steps per run are both one division: total examples (or tokens) over batch size. With big numbers, two moves keep it safe:</p>
+    <ol>
+      <li><strong>Cancel</strong> the same number of zeros from the top and the bottom.</li>
+      <li><strong>Check</strong> by multiplying back: answer × batch should give the total.</li>
+    </ol>
+    <p>Example: $2{,}000{,}000 / 500$. The bottom has two zeros, so cancel two from each: $20{,}000 / 5 = 4{,}000$. Check: $4{,}000 \times 500 = 2{,}000{,}000$. ✓</p>
+    <p>For “billion” and “million”, write the zeros out: a billion is $1{,}000{,}000{,}000$ (nine zeros), a million is $1{,}000{,}000$ (six), a trillion twelve.</p>
+  </section>
+
+  <div class="q" data-id="q5" data-type="num" data-answer="6000" data-tol="0.5">
+    <p>A dataset has 3,000,000 examples; each step uses a batch of 500. How many steps is one epoch?</p>
+    <div class="explain">
+      <p>$3{,}000{,}000 / 500$: cancel two zeros from each, giving $30{,}000 / 5 = 6{,}000$.</p>
+      <p>Check: $6{,}000 \times 500 = 3{,}000{,}000$. ✓</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q6" data-type="num" data-answer="250000" data-tol="1">
+    <p>A run trains on 1 trillion ($1{,}000{,}000{,}000{,}000$) tokens in batches of 4 million ($4{,}000{,}000$) tokens. How many steps?</p>
+    <div class="explain">
+      <p>The bottom has six zeros; cancel six from each: $1{,}000{,}000 / 4 = 250{,}000$.</p>
+      <p>Check: $250{,}000 \times 4{,}000{,}000 = 1{,}000{,}000{,}000{,}000$. ✓</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>4. Adam divides by the slope’s size</h2>
+    <p>For each weight Adam keeps two running averages: $m$, the typical slope (sign included), and $v$, the typical <em>squared</em> slope, so $\sqrt v$ is the typical slope <em>size</em>. The step is</p>
+    <p>$$\text{step} = \eta \times \frac{m}{\sqrt v}.$$</p>
+    <p>If a weight’s slope has been a steady $g$, then $m \approx g$ and $\sqrt v \approx \sqrt{g^2} = g$ (for positive $g$), so $m/\sqrt v \approx 1$ and the step is about $\eta$, <em>whatever $g$ is</em>. Plain gradient descent steps $\eta \times g$ instead, so big slopes take big steps and tiny slopes crawl.</p>
+    <table class="t">
+      <tr><th>$\eta = 0.01$</th><th>slope $g$</th><th>plain step $\eta g$</th><th>Adam step</th></tr>
+      <tr><td>weight A</td><td>10</td><td>0.1</td><td>0.01</td></tr>
+      <tr><td>weight B</td><td>0.01</td><td>0.0001</td><td>0.01</td></tr>
+    </table>
+    <p>Dividing by the typical size evens them out: A’s big step is shrunk, B’s tiny one boosted. Slide the slope size below (each notch is ×10).</p>
+    <div class="widget">
+      <svg class="plot" id="adam" viewBox="0 0 320 100" role="img" aria-label="Step sizes for plain gradient descent and Adam on a scale where each mark is ten times the last"></svg>
+      <label><span>steady slope g: <span class="readout" id="gr"></span></span>
+        <input type="range" id="g" min="0" max="5" step="1" value="1" aria-label="slope size"></label>
+      <div class="stats">
+        <div><b id="sp"></b><span>plain step, η g</span></div>
+        <div><b id="sa"></b><span>Adam step, η m/√v</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="q" data-id="q7" data-type="num" data-answer="0.001" data-tol="0.00005">
+    <p>Adam: step $= \eta\, m/\sqrt{v}$, $m$ averages the slope $g$, $v$ averages $g^2$. With $\eta = 0.001$, a weight’s slope has been $g = 50$ for a long time. How far does it move per step?</p>
+    <div class="explain">
+      <p>$m \approx 50$ and $v \approx 50^2 = 2{,}500$, so $\sqrt v = \sqrt{2{,}500} = 50$.</p>
+      <p>$m/\sqrt v = 50/50 = 1$, so the step is $0.001 \times 1 = 0.001$.</p>
+      <p>Plain gradient descent would step $0.001 \times 50 = 0.05$, fifty times further.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q8" data-type="mcq">
+    <p>Adam with $\eta = 0.01$. Weight A’s slopes are steadily about 100; weight B’s about 0.001. How do their steps compare?</p>
+    <button data-correct>Each moves about 0.01 per step</button>
+    <button>A moves about 1, B about 0.00001</button>
+    <button>A moves about 0.0001, B about 10</button>
+    <button>A moves about 0.01, B about 0.00001</button>
+    <div class="explain">
+      <p>For each weight $m/\sqrt v \approx g/g = 1$, so both step about $\eta = 0.01$. “A about 1, B about 0.00001” is plain gradient descent ($\eta \times g$). Adam’s whole point is that slope size stops mattering.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q9" data-type="mcq">
+    <p>Adam scales each weight’s step by $1/\sqrt{v}$, where $\sqrt v$ is the typical size of its slopes. What happens to a weight whose slopes are huge?</p>
+    <button data-correct>Its steps shrink toward the common size η</button>
+    <button>Its steps grow further, since it is steep</button>
+    <button>Its steps match what plain descent takes</button>
+    <button>It freezes until its slopes become small</button>
+    <div class="explain">
+      <p>Dividing by a big $\sqrt v$ makes the step smaller. Combined with the big slope in $m$, the two cancel and the step comes out near $\eta$. Growing the step would be multiplying, which is the opposite.</p>
+    </div>
+  </div>
+
+  <section>
+    <h2>5. Clipping: shrink to fit</h2>
+    <p>Gradient clipping caps the <em>length</em> of the whole gradient. Three lines:</p>
+    <ol>
+      <li>Length $= \sqrt{g_1^2 + g_2^2 + \dots}$ (Pythagoras).</li>
+      <li>If the length is at or under the threshold, leave the gradient alone.</li>
+      <li>Otherwise, factor $= \dfrac{\text{threshold}}{\text{length}}$, and multiply <em>every</em> slope by it.</li>
+    </ol>
+    <p>Below the threshold is 5 (green circle). Grey is the gradient, blue what’s left after clipping: same direction, never longer than the circle.</p>
+    <div class="widget">
+      <svg class="plot" id="clip" viewBox="0 0 320 220" role="img" aria-label="A gradient arrow and its clipped version inside a circle of radius 5"></svg>
+      <label><span>first slope g₁: <span class="readout" id="g1r"></span></span>
+        <input type="range" id="g1" min="-10" max="10" step="1" value="6" aria-label="first slope"></label>
+      <label><span>second slope g₂: <span class="readout" id="g2r"></span></span>
+        <input type="range" id="g2" min="-10" max="10" step="1" value="8" aria-label="second slope"></label>
+      <div class="steps" id="clipsteps"></div>
+    </div>
+  </section>
+
+  <div class="q" data-id="q10" data-type="num" data-answer="1.2" data-tol="0.001">
+    <p>Clip at length 2. The gradient is $(3, 4)$. What is its first slope after clipping?</p>
+    <div class="explain">
+      <p>Length: $\sqrt{3^2 + 4^2} = \sqrt{9 + 16} = \sqrt{25} = 5$. That’s over 2, so clip.</p>
+      <p>Factor: $2/5 = 0.4$.</p>
+      <p>$(3, 4) \times 0.4 = (1.2, 1.6)$. First slope: $1.2$. Check the length: $\sqrt{1.44 + 2.56} = \sqrt{4} = 2$. ✓</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q11" data-type="num" data-answer="0.3" data-tol="0.001">
+    <p>Clip at length 1. The gradient is $(0.3, 0.4)$. What is its first slope after clipping?</p>
+    <div class="explain">
+      <p>Length: $\sqrt{0.3^2 + 0.4^2} = \sqrt{0.09 + 0.16} = \sqrt{0.25} = 0.5$.</p>
+      <p>$0.5$ is under the threshold of 1, so clipping does nothing: the first slope stays $0.3$. Clipping only ever shrinks.</p>
+    </div>
+  </div>
+
+  <section>
+    <aside class="key"><p><strong>Write every line.</strong> Miss, square, double. Slope, step, subtract. Cancel zeros, multiply back. Length, factor, scale. Adam’s step is about $\eta$ because it divides by the slope’s own size.</p></aside>
+    <h2>Check</h2>
+  </section>
+
+  <div class="q" data-id="q12" data-type="num" data-answer="40" data-tol="0.001">
+    <p>The network: $z = w_1 x$, $h = \text{ReLU}(z)$, $\hat y = w_2 h$, $L = (\hat y - y)^2$. With $x = 2$, $y = 1$, $w_1 = 1$, $w_2 = -2$: what is $\partial L/\partial w_1$?</p>
+    <div class="explain">
+      <p>Forward: $z = 1 \times 2 = 2$, $h = \text{ReLU}(2) = 2$, $\hat y = -2 \times 2 = -4$. Miss: $-4 - 1 = -5$.</p>
+      <p>At the loss: $\partial L/\partial \hat y = 2 \times (-5) = -10$.</p>
+      <p>Back through $w_2$: $-10 \times (-2) = 20$.</p>
+      <p>Through the ReLU: $z = 2 > 0$, gate open, times 1: still $20$.</p>
+      <p>To $w_1$: times the value it multiplies, $x = 2$: $20 \times 2 = 40$.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q13" data-type="num" data-answer="125000" data-tol="1">
+    <p>A run trains on 500 billion ($500{,}000{,}000{,}000$) tokens in batches of 4 million ($4{,}000{,}000$) tokens. How many steps?</p>
+    <div class="explain">
+      <p>Cancel six zeros from each: $500{,}000 / 4 = 125{,}000$.</p>
+      <p>Check: $125{,}000 \times 4{,}000{,}000 = 500{,}000{,}000{,}000$. ✓</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q14" data-type="num" data-answer="-1.2" data-tol="0.001">
+    <p>Clip at length 2. The gradient is $(-6, 8)$. What is its first slope after clipping?</p>
+    <div class="explain">
+      <p>Length: $\sqrt{(-6)^2 + 8^2} = \sqrt{36 + 64} = \sqrt{100} = 10$. Over 2, so clip.</p>
+      <p>Factor: $2/10 = 0.2$.</p>
+      <p>$-6 \times 0.2 = -1.2$. The sign stays: clipping keeps the direction.</p>
+    </div>
+  </div>
+
+  <div class="q" data-id="q15" data-type="self">
+    <p>In your own words: Adam’s step is $\eta\, m/\sqrt v$. Why does every weight end up moving about $\eta$ per step, whether its slopes are huge or tiny?</p>
+    <div class="explain">$m$ tracks the weight’s typical slope and $\sqrt v$ its typical slope size. When the slope is steady, those are about the same number, so $m/\sqrt v$ is about 1 and the step is about $\eta$. A weight with huge slopes is divided by a huge number; one with tiny slopes by a tiny number. Plain gradient descent multiplies by the slope instead, so its steps are as uneven as the slopes.</div>
+  </div>
+</main>
+
+<script src="../../../../../kit/public.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const num = (v) => { const r = Number(v.toFixed(3)); return String(Object.is(r, -0) ? 0 : r).replace('-', '−'); };
+  // SVGs are built by script after the kit has rendered math, so labels are plain text.
+
+  // 1. Squared loss and its slope
+  (function () {
+    const Y = 2, XMIN = -4, XMAX = 6, LMAX = 40, L = 30, R = 310, T = 10, B = 140;
+    const xs = (v) => L + (v - XMIN) / (XMAX - XMIN) * (R - L);
+    const ys = (l) => B - l / LMAX * (B - T);
+    let curve = '';
+    for (let i = 0; i <= 100; i++) { const v = XMIN + i / 100 * (XMAX - XMIN); curve += (i ? 'L' : 'M') + xs(v).toFixed(1) + ' ' + ys((v - Y) ** 2).toFixed(1); }
+    function draw() {
+      const yh = Number($('yh').value), miss = yh - Y, loss = miss * miss, slope = 2 * miss;
+      const d = 1.2, x1 = yh - d, x2 = yh + d;
+      $('sq').innerHTML = `<line class="ax" x1="${L}" y1="${B}" x2="${R}" y2="${B}"/>`
+        + `<line class="tgt" x1="${xs(Y)}" y1="${T}" x2="${xs(Y)}" y2="${B}"/>`
+        + `<path class="curve" d="${curve}"/>`
+        + `<line class="tan" x1="${xs(x1).toFixed(1)}" y1="${ys(loss - slope * d).toFixed(1)}" x2="${xs(x2).toFixed(1)}" y2="${ys(loss + slope * d).toFixed(1)}"/>`
+        + `<circle class="dot" cx="${xs(yh).toFixed(1)}" cy="${ys(loss).toFixed(1)}" r="6"/>`
+        + `<text x="${xs(Y) + 4}" y="${B - 4}">y = 2</text><text x="${L}" y="${B + 14}">−4</text><text x="${R}" y="${B + 14}" text-anchor="end">6</text>`
+        + `<text x="${L - 4}" y="${T + 8}" text-anchor="end">L</text>`;
+      $('yr').textContent = num(yh);
+      $('sqsteps').innerHTML = `<div>miss  = ŷ − y = ${num(yh)} − 2 = ${num(miss)}</div>`
+        + `<div>loss  = miss² = ${num(loss)}</div>`
+        + `<div>slope = 2 × miss = 2 × (${num(miss)}) = ${num(slope)}</div>`;
+    }
+    $('yh').addEventListener('input', draw);
+    draw();
+  })();
+
+  // 2. Plain vs Adam step sizes on a log scale
+  (function () {
+    const G = ['0.001', '0.01', '0.1', '1', '10', '100'];
+    const PLAIN = ['0.00001', '0.0001', '0.001', '0.01', '0.1', '1'];
+    const L = 70, R = 305, EMIN = -5, EMAX = 0;
+    const xs = (e) => L + (e - EMIN) / (EMAX - EMIN) * (R - L);
+    function draw() {
+      const k = Number($('g').value), ePlain = k - 5, eAdam = -2;
+      let s = '';
+      for (let e = EMIN; e <= EMAX; e++) s += `<line class="tick" x1="${xs(e)}" y1="8" x2="${xs(e)}" y2="72"/>`;
+      s += `<rect class="bar-plain" x="${L}" y="14" width="${Math.max(3, xs(ePlain) - L).toFixed(1)}" height="20" rx="3"/>`
+        + `<rect class="bar-adam" x="${L}" y="44" width="${(xs(eAdam) - L).toFixed(1)}" height="20" rx="3"/>`
+        + `<text x="${L - 6}" y="28" text-anchor="end">plain</text><text x="${L - 6}" y="58" text-anchor="end">Adam</text>`
+        + `<text x="${L}" y="88">0.00001</text><text x="${xs(-2)}" y="88" text-anchor="middle">0.01</text><text x="${R}" y="88" text-anchor="end">1</text>`;
+      $('adam').innerHTML = s;
+      $('gr').textContent = G[k] + '  (η = 0.01)';
+      $('sp').textContent = PLAIN[k];
+      $('sa').textContent = '0.01';
+    }
+    $('g').addEventListener('input', draw);
+    draw();
+  })();
+
+  // 3. Gradient clipping at length 5
+  (function () {
+    const C = 5, CX = 160, CY = 110, U = 10;
+    function draw() {
+      const g1 = Number($('g1').value), g2 = Number($('g2').value);
+      const len = Math.hypot(g1, g2), f = len > C ? C / len : 1;
+      const c1 = g1 * f, c2 = g2 * f;
+      const px = (a) => (CX + a * U).toFixed(1), py = (b) => (CY - b * U).toFixed(1);
+      $('clip').innerHTML = `<line class="ax" x1="10" y1="${CY}" x2="310" y2="${CY}"/><line class="ax" x1="${CX}" y1="5" x2="${CX}" y2="215"/>`
+        + `<circle class="ring" cx="${CX}" cy="${CY}" r="${C * U}"/>`
+        + `<line class="orig" x1="${CX}" y1="${CY}" x2="${px(g1)}" y2="${py(g2)}"/><circle class="tip-o" cx="${px(g1)}" cy="${py(g2)}" r="5"/>`
+        + `<line class="clip" x1="${CX}" y1="${CY}" x2="${px(c1)}" y2="${py(c2)}"/><circle class="tip-c" cx="${px(c1)}" cy="${py(c2)}" r="5"/>`
+        + `<text x="305" y="${CY - 4}" text-anchor="end">g₁</text><text x="${CX + 4}" y="14">g₂</text>`;
+      $('g1r').textContent = num(g1); $('g2r').textContent = num(g2);
+      const lenTxt = `length = √(${num(g1)}² + ${num(g2)}²) = ${num(len)}`;
+      $('clipsteps').innerHTML = len > C
+        ? `<div>${lenTxt}, over 5</div><div>factor = 5 / ${num(len)} = ${num(f)}</div><div>clipped = (${num(c1)}, ${num(c2)})</div>`
+        : `<div>${lenTxt}, not over 5</div><div>no clipping: (${num(g1)}, ${num(g2)})</div>`;
+    }
+    $('g1').addEventListener('input', draw);
+    $('g2').addEventListener('input', draw);
+    draw();
+  })();
+})();
+</script>
+</body></html>

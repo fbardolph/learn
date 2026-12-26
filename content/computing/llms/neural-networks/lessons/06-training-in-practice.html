@@ -153,12 +153,13 @@
       <p>$\sqrt{v} = \sqrt{0.000001} = 0.001$, so $m/\sqrt{v} = 0.001 / 0.001 = 1$.</p>
       <p>Step $= 0.01 \times 1 = 0.01$.</p>
       <p>Plain gradient descent would step $\eta \times g = 0.01 \times 0.001 = 0.00001$, a thousand times less. Adam’s step depends on how <em>consistent</em> the slope is, not how big.</p>
+      <p>Where $m$ and $v$ come from: both start at 0 when training begins. Each step blends in the newest slope: $m \leftarrow 0.9\,m + 0.1\,g$ and $v \leftarrow 0.999\,v + 0.001\,g^2$ (the standard settings). If $g$ stays the same, $m$ creeps up to $g$ and $v$ to $g^2$; “for a long time” means they’ve arrived. Because they start at 0, early averages read too low, so Adam divides by a correction factor that matters only in the first few hundred steps.</p>
     </div>
   </div>
 
   <section>
     <h2>Try it: three optimizers in a long valley</h2>
-    <p>The valley is $L = \tfrac12(x^2 + 50y^2)$: sharpness 50 across ($y$), 1 along ($x$). The bottom is the ring at $(0, 0)$. All three start at $(-4, 0.6)$. <span class="key-gd">Grey</span> is plain gradient descent at $\eta = 0.035$, just under its limit; <span class="key-mom">green</span> adds momentum; <span class="key-adam">orange</span> is Adam. Drag the steps slider.</p>
+    <p>The valley is $L = \tfrac12(x^2 + 50y^2)$: sharpness 50 across ($y$), 1 along ($x$). The bottom is the ring at $(0, 0)$. All three start at $(-4, 0.6)$. <span class="key-gd">Grey</span> is plain gradient descent at $\eta = 0.035$, just under its limit; <span class="key-mom">green</span> adds momentum; <span class="key-adam">blue</span> is Adam. Drag the steps slider.</p>
     <div class="widget">
       <svg class="plot" id="valley" viewBox="0 0 320 170" role="img" aria-label="Paths of three optimizers across a long narrow valley"></svg>
       <label><span>steps: <span class="readout" id="nr"></span></span>
@@ -225,7 +226,7 @@
     <h2>Check</h2>
   </section>
 
-  <div class="q" data-id="q10" data-type="num" data-answer="93750" data-tol="1000">
+  <div class="q" data-id="q10" data-type="num" data-answer="93750" data-tol="7000">
     <p>GPT-3 trained on about 300 billion tokens in batches of about 3.2 million tokens. About how many steps was that?</p>
     <div class="explain">
       <p>Steps $= \dfrac{\text{tokens}}{\text{tokens per batch}} = \dfrac{300{,}000{,}000{,}000}{3{,}200{,}000}$.</p>
